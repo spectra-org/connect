@@ -7,7 +7,8 @@ Your phone on the desktop through [KDE Connect](https://kdeconnect.kde.org): its
 | Devices | name, kind, in reach, paired; pairing requests (accept, reject), pair, unpair |
 | State | battery and charging, cellular network and strength |
 | Actions | ping, find my phone, send files and links, text to the clipboard, the phone's commands |
-| SMS | conversations, messages, send to a conversation or new numbers |
+| SMS | a messages window: conversations, messages, send to a conversation or new numbers, unread counts, contacts' names |
+| Files | mount the phone's storage (KDE Connect's SFTP), files received from the phone |
 
 ## Install
 
@@ -23,15 +24,17 @@ imports = [ inputs.spectra-phone.homeManagerModules.default ];
 programs.spectra.phone.enable = true;
 ```
 
-Then `spectra-phone status`, `spectra-phone ping -`, `spectra-phone send - photo.jpg`.
+Then `spectra-phone status`, `spectra-phone ping -`, `spectra-phone send - photo.jpg`, `spectra-phone messages`.
 
 Settings go under `programs.spectra.phone.settings` or in `~/.config/spectra/phone.toml` (`device`: the default device; `[sms] messages`). Everything it does, the CLI and how it works inside: `docs/details.md`; the socket protocol: `docs/protocol.md`.
 
 ## How it works now
 
 - `spectra-phone serve` (the user unit `spectra-phone`) follows kdeconnectd on the session bus: every kdeconnectd signal reads the state again; SMS come as they arrive. It never starts kdeconnectd itself.
-- Clients talk to it over `$XDG_RUNTIME_DIR/spectra-phone.sock` (line JSON, `docs/protocol.md`). The CLI starts it when none runs. Spectra's daemon connects as a `host`: devices and their state, never an SMS.
-- No window yet: the SMS window and the shell's bar entry wait on the looks (shell decision 170).
+- Clients talk to it over `$XDG_RUNTIME_DIR/spectra-phone.sock` (line JSON, `docs/protocol.md`). The CLI and the window start it when none runs. Spectra's daemon connects as a `host`: devices, their state and the unread count, never a message.
+- Once a phone's SMS plugin is there, the service asks it for its conversations, so the unread count (conversations whose newest message is unread and was not shown in the window) is there without a window.
+- The messages window (`spectra-phone messages [device]`, decision 170's PS1): its own Quickshell process, two panes (the conversations with search, the thread with day separators and the compose field), a status line with the phone, when it last synced and the keys. Keyboard first: `j`/`k` or the arrows move through the conversations, `g`/`G` the first and last, `/` searches, `i` or Enter writes (Enter sends, Shift+Enter a new line, Esc leaves the field), Ctrl+N a new message, `r` asks the phone again, Esc closes. Names come from KDE Connect's synced contacts. A message stays "sending…" until it is on the phone; one kdeconnectd refused says why and is sent again on a click. MMS parts show as placeholders (not fetched yet). Under 880 px one pane: the list, then the thread.
+- The phone's storage: `spectra-phone mount -` (or the `mount` command, for Files) has kdeconnectd mount it with sshfs; the state shows where and the phone's folders. Files the phone sends come to every client as `received`.
 
 ## Licence
 
