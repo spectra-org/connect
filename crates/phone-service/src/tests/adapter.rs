@@ -99,9 +99,11 @@ async fn pairing_requests_are_seen_and_answered() {
     let d = &k.snapshot().await.devices[0];
     assert_eq!(d.pairing, Pairing::Incoming);
     assert!(!d.paired);
+    assert_eq!(d.key, "4F2A91C7", "the verification key while pairing");
     k.accept_pairing("p1").await.unwrap();
     let d = &k.snapshot().await.devices[0];
     assert!(d.paired && d.pairing == Pairing::None);
+    assert_eq!(d.key, "", "no key once paired");
     k.unpair("p1").await.unwrap();
     k.request_pairing("p1").await.unwrap();
     assert_eq!(k.snapshot().await.devices[0].pairing, Pairing::Requested);

@@ -40,6 +40,8 @@ pub struct FakeDevice {
     /// A mount fails with this.
     pub mount_fails: Option<String>,
     pub mount_error: String,
+    /// kdeconnectd's verification key (from both certificates).
+    pub key: String,
 }
 
 impl FakeDevice {
@@ -72,6 +74,7 @@ impl FakeDevice {
             mounted: false,
             mount_fails: None,
             mount_error: String::new(),
+            key: "4F2A91C7".into(),
         }
     }
 

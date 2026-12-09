@@ -46,7 +46,10 @@ pub(super) async fn client(r: &Running, role: Role) -> (Link, PhoneState) {
     let mut link = link.expect("the service listens");
     let v = link
         .within(WAIT, |m: ServerMsg| match m {
-            ServerMsg::Hello { version, .. } => Some(version),
+            ServerMsg::Hello { version, exe, .. } => {
+                assert!(!exe.is_empty(), "hello says its executable (108)");
+                Some(version)
+            }
             _ => None,
         })
         .await;

@@ -45,6 +45,11 @@ impl Kdc {
         } else {
             Pairing::None
         };
+        let key = if pairing == Pairing::None {
+            String::new()
+        } else {
+            prop(&p, "verificationKey").unwrap_or_default()
+        };
         let mut d = Device {
             id: id.to_owned(),
             name: prop(&p, "name").unwrap_or_default(),
@@ -52,6 +57,7 @@ impl Kdc {
             reachable: prop(&p, "isReachable").unwrap_or(false),
             paired: prop(&p, "isPaired").unwrap_or(false),
             pairing,
+            key,
             can: Can {
                 ping: has(plugin::PING),
                 ring: has(plugin::FIND),

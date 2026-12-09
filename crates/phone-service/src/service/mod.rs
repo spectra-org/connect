@@ -131,6 +131,7 @@ pub async fn serve(o: Opts) -> anyhow::Result<()> {
             version: VERSION,
             pid: std::process::id(),
             build: me.id,
+            exe: me.exe,
         },
         stop: spectra_rt::sync::Notify::new(),
         window: Mutex::new(String::new()),

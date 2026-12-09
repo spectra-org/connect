@@ -200,6 +200,10 @@ pub enum ServerMsg {
         pid: u32,
         #[serde(default)]
         build: String,
+        /// The real executable: another install (a store path, a dev
+        /// checkout) differs (shell decision 108).
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        exe: String,
     },
     /// The whole state: after `hello` and on every change.
     State { state: PhoneState },

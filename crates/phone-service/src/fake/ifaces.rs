@@ -91,6 +91,11 @@ impl Device {
         self.get(|d| d.by_peer)
     }
 
+    #[zbus(property, name = "verificationKey")]
+    fn verification_key(&self) -> String {
+        self.get(|d| d.key.clone())
+    }
+
     #[zbus(property, name = "pairState")]
     fn pair_state_prop(&self) -> i32 {
         self.get(|d| d.pair_state())

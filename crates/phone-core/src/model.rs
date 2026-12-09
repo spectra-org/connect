@@ -49,6 +49,10 @@ pub struct Device {
     /// seen in the window. A count only: a host sees nothing of a message.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub unread: u32,
+    /// While a pairing is in progress: the verification key both sides show
+    /// (kdeconnectd's `verificationKey`, 8 hex digits); empty otherwise.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key: String,
 }
 
 fn is_zero(n: &u32) -> bool {
