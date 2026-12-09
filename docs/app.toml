@@ -1,0 +1,19 @@
+# The docs site's Apps page of the phone app (147): how it runs and what it
+# supports. Facts from the code; keep it short.
+module = "spectra-phone"
+alone = "The service and the CLI"
+shell_adds = "Nothing yet"
+
+standalone = [
+  "`spectra-phone status`: each device, in reach or not, paired, battery and charging, the cellular network.",
+  "Ping it, make it ring (find my phone), send files and links (`send`), text to its clipboard (`text`), run its commands (`run`).",
+  "Pair, accept or reject a pairing request, unpair.",
+  "SMS: conversations, a conversation's messages, send to a conversation or new numbers (`sms list|read|send`).",
+  "Needs kdeconnectd in the session: NixOS `programs.kdeconnect.enable` (opens its ports) or home-manager `services.kdeconnect.enable`.",
+]
+with_shell = [
+  "Nothing yet: the bar entry, lock screen card and SMS window come with the looks (decision 170).",
+]
+accounts = [
+  "None: pairing happens between the KDE Connect app on the phone and kdeconnectd.",
+]
