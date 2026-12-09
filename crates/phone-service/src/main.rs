@@ -16,6 +16,9 @@ spectra-phone: your phone on the desktop, through KDE Connect (kdeconnectd)
   sms list <device>                conversations, newest first
   sms read <device> <conv> [n]     a conversation's newest messages
   sms send <device> <conv|+num,…> <text>
+  mount|unmount <device>           the phone's storage (KDE Connect's SFTP plugin)
+  messages [device]                the messages window (open, or here)
+  app [open|toggle|close|quit]     the messages window
   quit                             stop the service
 
 <device> is a name, an id or the start of either; `-` is the default
@@ -32,6 +35,7 @@ fn main() -> anyhow::Result<()> {
             println!("{USAGE}");
             Ok(())
         }
+        "app" => cli::app::run(spectra_qsapp::Args::parse(args[1..].to_vec())?),
         "serve" => spectra_rt::block_on(service::serve(service::Opts::session(cli::socket()?))),
         _ => {
             let r = spectra_rt::block_on(cli::run(cmd, &args[1..]));

@@ -652,6 +652,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spectra-phone-core",
+ "spectra-qsapp",
  "spectra-rt",
  "spectra-servicekit",
  "tempfile",
@@ -669,6 +670,16 @@ dependencies = [
  "spectra-servicekit",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "spectra-qsapp"
+version = "0.3.0"
+source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
+dependencies = [
+ "anyhow",
+ "rustix",
+ "serde_json",
 ]
 
 [[package]]

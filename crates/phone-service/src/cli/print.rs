@@ -31,6 +31,21 @@ fn device_line(d: &Device) -> String {
         parts.push(format!("{} {}/4", n.kind, n.strength));
     }
     let mut out = format!("{} ({}, {}): {}\n", d.name, d.kind, d.id, parts.join(", "));
+    if d.unread > 0 {
+        out.push_str(&format!("  unread conversations: {}\n", d.unread));
+    }
+    if let Some(s) = &d.storage {
+        let names: Vec<&str> = s.dirs.iter().map(|d| d.name.as_str()).collect();
+        out.push_str(&match (s.mounted, s.error.is_empty()) {
+            (true, _) => format!(
+                "  storage: mounted at {} ({})\n",
+                s.mount_point,
+                names.join(", ")
+            ),
+            (false, true) => "  storage: not mounted (spectra-phone mount)\n".to_owned(),
+            (false, false) => format!("  storage: not mounted: {}\n", s.error),
+        });
+    }
     if !d.commands.is_empty() {
         let names: Vec<&str> = d.commands.iter().map(|c| c.name.as_str()).collect();
         out.push_str(&format!("  commands: {}\n", names.join(", ")));

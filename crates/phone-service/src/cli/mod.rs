@@ -1,6 +1,7 @@
 //! The CLI: a client of the service like the window and the shell (role
 //! `cli`). It starts the service when none runs.
 
+pub mod app;
 mod print;
 
 use std::path::PathBuf;
@@ -154,6 +155,28 @@ pub async fn run(cmd: &str, args: &[String]) -> anyhow::Result<()> {
             device: d(),
         },
         "sms" => return sms(&mut link, args).await,
+        "mount" => ClientMsg::Mount {
+            seq: 1,
+            device: d(),
+        },
+        "unmount" => ClientMsg::Unmount {
+            seq: 1,
+            device: d(),
+        },
+        "messages" => {
+            let (device, rest) = messages_args(args);
+            if let Some(dv) = device.first() {
+                command(
+                    &mut link,
+                    ClientMsg::Show {
+                        seq: 1,
+                        device: dev(Some(dv)),
+                    },
+                )
+                .await?;
+            }
+            return app::run(spectra_qsapp::Args::parse(rest)?);
+        }
         _ => bail!("unknown command {cmd:?} (spectra-phone help)"),
     };
     command(&mut link, msg).await
@@ -283,5 +306,34 @@ async fn sms(link: &mut Link, args: &[String]) -> anyhow::Result<()> {
             .await
         }
         _ => bail!("sms list|read|send (spectra-phone help)"),
+    }
+}
+
+/// `messages [device] [--qs <path>] [--shell-dir <dir>]`: the device, and
+/// the words for the window (`spectra_qsapp::Args`).
+fn messages_args(args: &[String]) -> (Vec<String>, Vec<String>) {
+    let (mut device, mut rest) = (Vec::new(), Vec::new());
+    let mut it = args.iter().cloned();
+    while let Some(a) = it.next() {
+        if a == "--qs" || a == "--shell-dir" {
+            rest.push(a);
+            rest.extend(it.next());
+        } else {
+            device.push(a);
+        }
+    }
+    (device, rest)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn messages_takes_a_device_and_the_window_s_flags() {
+        let w = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            super::messages_args(&w("pixel --shell-dir /x")),
+            (w("pixel"), w("--shell-dir /x"))
+        );
+        assert_eq!(super::messages_args(&[]), (vec![], vec![]));
     }
 }
