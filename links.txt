@@ -1,0 +1,3 @@
+# Links into other Spectra repos (145): <path> <repo> <path in that repo>.
+# tools/kit-link makes them from checkouts side by side; the packages copy the files in.
+# None yet: the SMS window (QML, the kit's look) brings its links with it.
