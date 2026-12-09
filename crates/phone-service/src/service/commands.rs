@@ -1,0 +1,206 @@
+//! A client's command: the device it names (`PhoneState::find`), whether
+//! that device can do it now, then kdeconnectd. A host never gets SMS.
+
+use spectra_phone_core::model::{Device, Message, Pairing};
+use spectra_phone_core::protocol::{ClientMsg, Role, ServerMsg};
+
+use super::Hub;
+
+pub async fn run(hub: &Hub, role: Role, m: ClientMsg) -> Vec<ServerMsg> {
+    let seq = m.seq();
+    match answer(hub, role, m).await {
+        Ok(Some(reply)) => vec![reply],
+        Ok(None) => vec![done(seq, "")],
+        Err(e) => vec![done(seq, &e)],
+    }
+}
+
+fn done(seq: u64, error: &str) -> ServerMsg {
+    ServerMsg::Done {
+        seq,
+        error: error.to_owned(),
+    }
+}
+
+/// The device a command names, as the state has it now.
+fn device(hub: &Hub, query: &str) -> Result<Device, String> {
+    let cfg = hub.config();
+    let state = hub.state.borrow();
+    if !state.available {
+        return Err("kdeconnectd is not running (KDE Connect: services.kdeconnect)".into());
+    }
+    state.find(query, cfg.default_device()).cloned()
+}
+
+/// Why `d` cannot use `what` (its plugin `plugin`) now.
+fn able(d: &Device, ok: bool, what: &str) -> Result<(), String> {
+    if ok {
+        return Ok(());
+    }
+    Err(if !d.paired {
+        format!("{} is not paired", d.name)
+    } else if !d.reachable {
+        format!("{} is not in reach", d.name)
+    } else {
+        format!("{} has KDE Connect's {what} plugin off", d.name)
+    })
+}
+
+fn bus(r: zbus::Result<()>) -> Result<Option<ServerMsg>, String> {
+    r.map(|_| None).map_err(|e| format!("kdeconnectd: {e}"))
+}
+
+async fn answer(hub: &Hub, role: Role, m: ClientMsg) -> Result<Option<ServerMsg>, String> {
+    if m.is_sms() && !role.sees_sms() {
+        return Err("SMS are not for a host".into());
+    }
+    let k = &hub.kdc;
+    match m {
+        ClientMsg::Hello { .. } | ClientMsg::Quit => Ok(None),
+        ClientMsg::Ping {
+            device: q, message, ..
+        } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.ping, "ping")?;
+            bus(k.ping(&d.id, &message).await)
+        }
+        ClientMsg::Ring { device: q, .. } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.ring, "find my phone")?;
+            bus(k.ring(&d.id).await)
+        }
+        ClientMsg::Share { device: q, url, .. } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.share, "share")?;
+            bus(k.share_url(&d.id, &url).await)
+        }
+        ClientMsg::Text {
+            device: q, text, ..
+        } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.share, "share")?;
+            bus(k.share_text(&d.id, &text).await)
+        }
+        ClientMsg::Run {
+            device: q, command, ..
+        } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.commands, "run commands")?;
+            let c = d
+                .commands
+                .iter()
+                .find(|c| c.key == command || c.name.eq_ignore_ascii_case(&command))
+                .ok_or_else(|| {
+                    let names: Vec<&str> = d.commands.iter().map(|c| c.name.as_str()).collect();
+                    format!(
+                        "{} has no command {command:?} ({})",
+                        d.name,
+                        names.join(", ")
+                    )
+                })?;
+            bus(k.run_command(&d.id, &c.key).await)
+        }
+        ClientMsg::Pair { device: q, .. } => {
+            let d = device(hub, &q)?;
+            if d.paired {
+                return Err(format!("{} is paired already", d.name));
+            }
+            bus(k.request_pairing(&d.id).await)
+        }
+        ClientMsg::Accept { device: q, .. } => {
+            let d = device(hub, &q)?;
+            if d.pairing != Pairing::Incoming {
+                return Err(format!("{} does not ask to pair", d.name));
+            }
+            bus(k.accept_pairing(&d.id).await)
+        }
+        ClientMsg::Reject { device: q, .. } => {
+            let d = device(hub, &q)?;
+            if d.pairing == Pairing::None {
+                return Err(format!("no pairing with {} going on", d.name));
+            }
+            bus(k.cancel_pairing(&d.id).await)
+        }
+        ClientMsg::Unpair { device: q, .. } => {
+            let d = device(hub, &q)?;
+            if !d.paired {
+                return Err(format!("{} is not paired", d.name));
+            }
+            bus(k.unpair(&d.id).await)
+        }
+        ClientMsg::Conversations { seq, device: q } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.sms, "SMS")?;
+            let mut list = k
+                .conversations(&d.id)
+                .await
+                .map_err(|e| format!("kdeconnectd: {e}"))?;
+            {
+                let mut c = hub.sms.lock().unwrap();
+                for m in &list {
+                    c.add(&d.id, m.clone());
+                }
+            }
+            // Fresh ones from the phone come as `sms`.
+            let _ = k.refresh_conversations(&d.id).await;
+            newest_first(&mut list);
+            Ok(Some(ServerMsg::Conversations {
+                seq,
+                device: d.id,
+                conversations: list,
+            }))
+        }
+        ClientMsg::Messages {
+            seq,
+            device: q,
+            thread,
+            skip,
+            count,
+        } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.sms, "SMS")?;
+            let count = if count == 0 {
+                hub.config().sms.messages
+            } else {
+                count
+            };
+            let (start, end) = (skip as i32, skip.saturating_add(count) as i32);
+            k.request_messages(&d.id, thread, start, end)
+                .await
+                .map_err(|e| format!("kdeconnectd: {e}"))?;
+            let messages =
+                hub.sms
+                    .lock()
+                    .unwrap()
+                    .messages(&d.id, thread, skip as usize, count as usize);
+            Ok(Some(ServerMsg::Messages {
+                seq,
+                device: d.id,
+                thread,
+                messages,
+            }))
+        }
+        ClientMsg::SendSms {
+            device: q,
+            thread,
+            to,
+            text,
+            ..
+        } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.sms, "SMS")?;
+            if text.trim().is_empty() {
+                return Err("an empty message".into());
+            }
+            match thread {
+                Some(t) => bus(k.reply(&d.id, t, &text).await),
+                None if !to.is_empty() => bus(k.send_new(&d.id, &to, &text).await),
+                None => Err("to whom: a conversation or numbers".into()),
+            }
+        }
+    }
+}
+
+fn newest_first(list: &mut [Message]) {
+    list.sort_by_key(|a| std::cmp::Reverse((a.date, a.uid)));
+}
