@@ -1,0 +1,10 @@
+MessagesWindow MessagesWindow.qml
+MessagesView MessagesView.qml
+ConversationList ConversationList.qml
+ConversationRow ConversationRow.qml
+ThreadPane ThreadPane.qml
+Bubble Bubble.qml
+Compose Compose.qml
+MessagesStatus MessagesStatus.qml
+Avatar Avatar.qml
+KeyCap KeyCap.qml
