@@ -58,6 +58,7 @@ impl Kdc {
                 share: has(plugin::SHARE),
                 sms: has(plugin::SMS),
                 commands: has(plugin::COMMANDS),
+                browse: has(plugin::SFTP),
             },
             ..Default::default()
         };
@@ -74,6 +75,9 @@ impl Kdc {
                 .plugin_props(id, plugin::COMMANDS, iface::COMMANDS)
                 .await;
             d.commands = commands(&prop::<Vec<u8>>(&c, "commands").unwrap_or_default());
+        }
+        if has(plugin::SFTP) {
+            d.storage = Some(self.storage(id).await);
         }
         Ok(d)
     }

@@ -12,26 +12,28 @@ use super::bus::{PrivateBus, bus_or_skip};
 use crate::fake::{Fake, FakeDevice, text};
 use crate::service::{Opts, serve};
 
-const WAIT: Duration = Duration::from_secs(3);
+pub(super) const WAIT: Duration = Duration::from_secs(3);
 
-struct Running {
-    dir: tempfile::TempDir,
+pub(super) struct Running {
+    pub(super) dir: tempfile::TempDir,
     // Its own thread: serve waits on signals, which is not Send.
     task: std::thread::JoinHandle<anyhow::Result<()>>,
 }
 
-async fn start(bus: &PrivateBus) -> Running {
+pub(super) async fn start(bus: &PrivateBus) -> Running {
     let dir = tempfile::tempdir().unwrap();
     let opts = Opts {
         socket: dir.path().join("s"),
         bus: Some(bus.address.clone()),
         config: Some(Config::default()),
+        contacts: Some(dir.path().join("contacts")),
+        seen: Some(dir.path().join("seen.json")),
     };
     let task = std::thread::spawn(move || spectra_rt::block_on(serve(opts)));
     Running { dir, task }
 }
 
-async fn client(r: &Running, role: Role) -> (Link, PhoneState) {
+pub(super) async fn client(r: &Running, role: Role) -> (Link, PhoneState) {
     let sock = r.dir.path().join("s");
     let mut link = None;
     for _ in 0..50 {
@@ -59,7 +61,7 @@ async fn client(r: &Running, role: Role) -> (Link, PhoneState) {
     (link, s)
 }
 
-async fn state(l: &mut Link) -> PhoneState {
+pub(super) async fn state(l: &mut Link) -> PhoneState {
     l.within(WAIT, |m: ServerMsg| match m {
         ServerMsg::State { state } => Some(state),
         _ => None,
@@ -69,7 +71,7 @@ async fn state(l: &mut Link) -> PhoneState {
 }
 
 /// The next state that `ok` takes.
-async fn state_where(l: &mut Link, ok: impl Fn(&PhoneState) -> bool) -> PhoneState {
+pub(super) async fn state_where(l: &mut Link, ok: impl Fn(&PhoneState) -> bool) -> PhoneState {
     l.within(WAIT, |m: ServerMsg| match m {
         ServerMsg::State { state } if ok(&state) => Some(state),
         _ => None,
@@ -78,7 +80,7 @@ async fn state_where(l: &mut Link, ok: impl Fn(&PhoneState) -> bool) -> PhoneSta
     .expect("that state within 3 s")
 }
 
-async fn done(l: &mut Link, m: ClientMsg) -> String {
+pub(super) async fn done(l: &mut Link, m: ClientMsg) -> String {
     let seq = m.seq();
     l.send(&m).await.unwrap();
     l.within(WAIT, |r: ServerMsg| match r {
@@ -89,7 +91,7 @@ async fn done(l: &mut Link, m: ClientMsg) -> String {
     .expect("done")
 }
 
-async fn stop(mut l: Link, r: Running) {
+pub(super) async fn stop(mut l: Link, r: Running) {
     l.send(&ClientMsg::Quit).await.unwrap();
     let bye = l
         .within(WAIT, |m: ServerMsg| (m == ServerMsg::Bye).then_some(()))
@@ -240,9 +242,10 @@ async fn sms_reach_the_app_never_a_host() {
         })
         .await
         .unwrap();
-    assert!(first.is_empty(), "kdeconnectd had not asked the phone yet");
-    let m = sms_event(&mut app).await;
-    assert_eq!((m.thread, m.body.as_str()), (7, "second"));
+    // The service asked the phone for its conversations once the SMS plugin
+    // was there: each one's newest message.
+    let bodies: Vec<&str> = first.iter().map(|m| m.body.as_str()).collect();
+    assert_eq!(bodies, ["second"]);
     app.send(&ClientMsg::Messages {
         seq: 7,
         device: "p1".into(),
@@ -287,7 +290,7 @@ async fn sms_reach_the_app_never_a_host() {
     stop(app, r).await;
 }
 
-async fn sms_event(l: &mut Link) -> spectra_phone_core::model::Message {
+pub(super) async fn sms_event(l: &mut Link) -> spectra_phone_core::model::Message {
     l.within(WAIT, |m: ServerMsg| match m {
         ServerMsg::Sms { message, .. } => Some(message),
         _ => None,
@@ -305,10 +308,26 @@ async fn one_service_per_socket() {
         socket: r.dir.path().join("s"),
         bus: Some(bus.address.clone()),
         config: None,
+        contacts: None,
+        seen: None,
     };
     let second = std::thread::spawn(move || spectra_rt::block_on(serve(opts)));
     spectra_rt::time::sleep(Duration::from_millis(2500)).await;
     assert!(second.is_finished(), "the second returns");
     second.join().unwrap().unwrap();
     stop(l, r).await;
+}
+
+/// The state as a new client sees it, once `ok` takes it (asked again
+/// every 50 ms for 3 s): for checks after a `done`, which skips the states
+/// that came before it.
+pub(super) async fn state_now(r: &Running, ok: impl Fn(&PhoneState) -> bool) -> PhoneState {
+    for _ in 0..60 {
+        let (_, s) = client(r, Role::Cli).await;
+        if ok(&s) {
+            return s;
+        }
+        spectra_rt::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("that state within 3 s");
 }

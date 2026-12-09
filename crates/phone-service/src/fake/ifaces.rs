@@ -334,3 +334,91 @@ impl Commands {
         self.0.note(format!("run {} {key}", self.0.1));
     }
 }
+
+/// The SFTP plugin: a mount "succeeds" at once unless the device has a
+/// `mount_fails` reason, as sshfs would.
+pub struct Sftp(pub Shared, pub String);
+
+impl Sftp {
+    fn point(&self) -> String {
+        format!("/run/user/test/{}", self.1)
+    }
+
+    async fn emit(&self, conn: &Connection, member: &str) {
+        let p = crate::kdeconnect::plugin_path(&self.1, crate::kdeconnect::plugin::SFTP);
+        emit(conn, &p, iface::SFTP, member, &()).await;
+    }
+}
+
+#[interface(name = "org.kde.kdeconnect.device.sftp")]
+impl Sftp {
+    #[zbus(name = "mountAndWait")]
+    async fn mount_and_wait(&self, #[zbus(connection)] conn: &Connection) -> bool {
+        let ok = {
+            let mut w = self.0.lock().unwrap();
+            w.call(format!("mount {}", self.1));
+            let d = w.devices.get_mut(&self.1).unwrap();
+            match d.mount_fails.clone() {
+                Some(e) => {
+                    d.mount_error = e;
+                    false
+                }
+                None => {
+                    d.mounted = true;
+                    d.mount_error.clear();
+                    true
+                }
+            }
+        };
+        self.emit(conn, if ok { "mounted" } else { "unmounted" })
+            .await;
+        ok
+    }
+
+    #[zbus(name = "unmount")]
+    async fn unmount(&self, #[zbus(connection)] conn: &Connection) {
+        {
+            let mut w = self.0.lock().unwrap();
+            w.call(format!("unmount {}", self.1));
+            w.devices.get_mut(&self.1).unwrap().mounted = false;
+        }
+        self.emit(conn, "unmounted").await;
+    }
+
+    #[zbus(name = "isMounted")]
+    fn is_mounted(&self) -> bool {
+        self.0.lock().unwrap().devices[&self.1].mounted
+    }
+
+    #[zbus(name = "mountPoint")]
+    fn mount_point(&self) -> String {
+        self.point()
+    }
+
+    #[zbus(name = "getMountError")]
+    fn get_mount_error(&self) -> String {
+        self.0.lock().unwrap().devices[&self.1].mount_error.clone()
+    }
+
+    /// As the phone tells after a mount: `{path: name}`; empty before.
+    #[zbus(name = "getDirectories")]
+    fn get_directories(&self) -> std::collections::HashMap<String, zbus::OwnedVariant> {
+        let w = self.0.lock().unwrap();
+        if !w.devices[&self.1].mounted {
+            return Default::default();
+        }
+        let p = self.point();
+        [
+            ("/storage/emulated/0", "Internal storage"),
+            ("/storage/0000-0000", "SD card"),
+        ]
+        .into_iter()
+        .map(|(sub, name)| {
+            (
+                format!("{p}{sub}"),
+                zbus::OwnedVariant::try_from(zbus::Variant::from(name)).unwrap(),
+            )
+        })
+        .collect()
+    }
+}

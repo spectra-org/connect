@@ -4,7 +4,7 @@
 use spectra_phone_core::model::{Device, Message, Pairing};
 use spectra_phone_core::protocol::{ClientMsg, Role, ServerMsg};
 
-use super::Hub;
+use super::{Event, Hub, contacts, follow};
 
 pub async fn run(hub: &Hub, role: Role, m: ClientMsg) -> Vec<ServerMsg> {
     let seq = m.seq();
@@ -141,13 +141,20 @@ async fn answer(hub: &Hub, role: Role, m: ClientMsg) -> Result<Option<ServerMsg>
                     c.add(&d.id, m.clone());
                 }
             }
+            hub.recount();
             // Fresh ones from the phone come as `sms`.
             let _ = k.refresh_conversations(&d.id).await;
             newest_first(&mut list);
+            let (unread, synced) = {
+                let c = hub.sms.lock().unwrap();
+                (c.unread(&d.id), c.synced(&d.id))
+            };
             Ok(Some(ServerMsg::Conversations {
                 seq,
                 device: d.id,
                 conversations: list,
+                unread,
+                synced,
             }))
         }
         ClientMsg::Messages {
@@ -179,6 +186,60 @@ async fn answer(hub: &Hub, role: Role, m: ClientMsg) -> Result<Option<ServerMsg>
                 thread,
                 messages,
             }))
+        }
+        ClientMsg::Seen {
+            device: q, thread, ..
+        } => {
+            let d = device(hub, &q)?;
+            if hub.sms.lock().unwrap().mark_seen(&d.id, thread) {
+                hub.recount();
+            }
+            Ok(None)
+        }
+        ClientMsg::Contacts { seq, device: q } => {
+            let d = device(hub, &q)?;
+            let contacts = hub
+                .contacts
+                .as_deref()
+                .map(|root| contacts::read(root, &d.id))
+                .unwrap_or_default();
+            Ok(Some(ServerMsg::Contacts {
+                seq,
+                device: d.id,
+                contacts,
+            }))
+        }
+        ClientMsg::Mount { device: q, .. } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.browse, "SFTP (browse)")?;
+            let ok = k
+                .mount(&d.id)
+                .await
+                .map_err(|e| format!("kdeconnectd: {e}"))?;
+            // The state shows it before `done` does.
+            follow::refresh(hub).await;
+            if ok {
+                return Ok(None);
+            }
+            let why = k.mount_error(&d.id).await;
+            Err(if why.is_empty() {
+                format!("{}'s storage did not mount", d.name)
+            } else {
+                why
+            })
+        }
+        ClientMsg::Unmount { device: q, .. } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.browse, "SFTP (browse)")?;
+            bus(k.unmount(&d.id).await)?;
+            follow::refresh(hub).await;
+            Ok(None)
+        }
+        ClientMsg::Show { device: q, .. } => {
+            let d = device(hub, &q)?;
+            *hub.window.lock().unwrap() = d.id.clone();
+            let _ = hub.events.send(Event::Show { device: d.id });
+            Ok(None)
         }
         ClientMsg::SendSms {
             device: q,

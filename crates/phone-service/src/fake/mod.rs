@@ -35,6 +35,11 @@ pub struct FakeDevice {
     pub commands: Vec<u8>,
     /// Every message on the phone.
     pub phone: Vec<RawMessage>,
+    /// sshfs runs (the SFTP plugin).
+    pub mounted: bool,
+    /// A mount fails with this.
+    pub mount_fails: Option<String>,
+    pub mount_error: String,
 }
 
 impl FakeDevice {
@@ -48,6 +53,7 @@ impl FakeDevice {
             plugin::SHARE,
             plugin::COMMANDS,
             plugin::SMS,
+            plugin::SFTP,
         ];
         FakeDevice {
             id: id.into(),
@@ -63,6 +69,9 @@ impl FakeDevice {
             network: ("LTE".into(), 3),
             commands: br#"{"k1":{"name":"Lock","command":"lock"}}"#.to_vec(),
             phone: Vec::new(),
+            mounted: false,
+            mount_fails: None,
+            mount_error: String::new(),
         }
     }
 
@@ -156,6 +165,7 @@ impl Fake {
         let s = self.conn.object_server();
         let dp = device_path(&id);
         let has = |p: (&str, &str)| d.plugins.iter().any(|x| x == p.0);
+        let sftp = has(plugin::SFTP);
         let (bat, net, ping, find, share, cmds) = (
             has(plugin::BATTERY),
             has(plugin::NETWORK),
@@ -200,6 +210,14 @@ impl Fake {
             s.at(plugin_path(&id, plugin::SHARE), ifaces::Share(a()))
                 .await
                 .unwrap();
+        }
+        if sftp {
+            s.at(
+                plugin_path(&id, plugin::SFTP),
+                ifaces::Sftp(w.clone(), id.clone()),
+            )
+            .await
+            .unwrap();
         }
         if cmds {
             s.at(plugin_path(&id, plugin::COMMANDS), ifaces::Commands(a()))
@@ -285,6 +303,16 @@ impl Fake {
         if told {
             learn(&self.world, &self.conn, id, m).await;
         }
+    }
+
+    /// The phone sent something (a `file://` URL once the file is in, or a link).
+    pub async fn received(&self, id: &str, url: &str) {
+        let p = plugin_path(id, plugin::SHARE);
+        emit(&self.conn, &p, iface::SHARE, "shareReceived", &(url,)).await;
+    }
+
+    pub fn with_device(&self, id: &str, f: impl FnOnce(&mut FakeDevice)) {
+        self.with(id, f);
     }
 
     pub fn calls(&self) -> Vec<String> {

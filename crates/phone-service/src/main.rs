@@ -32,11 +32,7 @@ fn main() -> anyhow::Result<()> {
             println!("{USAGE}");
             Ok(())
         }
-        "serve" => spectra_rt::block_on(service::serve(service::Opts {
-            socket: cli::socket()?,
-            bus: None,
-            config: None,
-        })),
+        "serve" => spectra_rt::block_on(service::serve(service::Opts::session(cli::socket()?))),
         _ => {
             let r = spectra_rt::block_on(cli::run(cmd, &args[1..]));
             if let Err(e) = r {

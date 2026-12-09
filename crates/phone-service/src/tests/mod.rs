@@ -2,4 +2,6 @@
 
 mod adapter;
 mod bus;
+mod files;
 mod service;
+mod window;

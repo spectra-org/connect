@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use spectra_phone_core::protocol::{ClientMsg, Role, ServerMsg};
+use spectra_phone_core::protocol::{ClientMsg, Role, ServerMsg, share};
 use spectra_rt::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, NextLine};
 use spectra_rt::net::{UnixListener, UnixStream};
 use spectra_rt::sync::broadcast::error::RecvError;
@@ -47,7 +47,13 @@ async fn client(s: UnixStream, hub: Arc<Hub>) {
                 Ok(Some(l)) => match serde_json::from_str::<ClientMsg>(&l) {
                     Ok(ClientMsg::Hello { role: r, .. }) => {
                         role = r;
-                        Vec::new()
+                        // The window learns which device it is to show.
+                        let shown = hub.window.lock().unwrap().clone();
+                        if r == Role::App && !shown.is_empty() {
+                            vec![ServerMsg::Show { device: shown }]
+                        } else {
+                            Vec::new()
+                        }
                     }
                     Ok(ClientMsg::Quit) => {
                         hub.stop.notify_one();
@@ -68,6 +74,13 @@ async fn client(s: UnixStream, hub: Arc<Hub>) {
             e = events.recv() => match e {
                 Ok(Event::Sms { device, message }) if role.sees_sms() => {
                     vec![ServerMsg::Sms { device, message }]
+                }
+                Ok(Event::Received { device, url }) => {
+                    let path = share::local_path(&url);
+                    vec![ServerMsg::Received { device, url, path }]
+                }
+                Ok(Event::Show { device }) if role == Role::App => {
+                    vec![ServerMsg::Show { device }]
                 }
                 Ok(Event::Bye) => {
                     let _ = send(&mut w, &ServerMsg::Bye).await;

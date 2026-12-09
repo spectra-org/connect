@@ -6,6 +6,7 @@
 mod actions;
 mod read;
 pub mod sms;
+pub mod storage;
 pub mod watch;
 
 use std::collections::HashMap;
@@ -28,6 +29,7 @@ pub mod iface {
     pub const FIND: &str = "org.kde.kdeconnect.device.findmyphone";
     pub const SHARE: &str = "org.kde.kdeconnect.device.share";
     pub const COMMANDS: &str = "org.kde.kdeconnect.device.remotecommands";
+    pub const SFTP: &str = "org.kde.kdeconnect.device.sftp";
     /// An adaptor on the device's own path (not the sms plugin's).
     pub const CONVERSATIONS: &str = "org.kde.kdeconnect.device.conversations";
 }
@@ -41,6 +43,7 @@ pub mod plugin {
     pub const SHARE: (&str, &str) = ("kdeconnect_share", "share");
     pub const COMMANDS: (&str, &str) = ("kdeconnect_remotecommands", "remotecommands");
     pub const SMS: (&str, &str) = ("kdeconnect_sms", "sms");
+    pub const SFTP: (&str, &str) = ("kdeconnect_sftp", "sftp");
 }
 
 pub fn device_path(id: &str) -> String {

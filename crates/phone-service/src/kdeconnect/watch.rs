@@ -20,6 +20,9 @@ use super::{Kdc, NAME, device_of, iface};
 pub enum Signal {
     /// A message kdeconnectd learnt of.
     Sms { device: String, message: Message },
+    /// The phone sent a file or a link (share plugin's shareReceived):
+    /// a file's URL (file://…) once it is complete, or the link.
+    Received { device: String, url: String },
     /// Something else: read the state again.
     Changed,
 }
@@ -68,6 +71,11 @@ pub fn classify(m: &zbus::Message) -> Option<Signal> {
             device,
             message: v.0.into(),
         });
+    }
+    if iface_name.as_deref() == Some(iface::SHARE) && member == "shareReceived" {
+        let device = device_of(h.path()?.as_str())?.to_owned();
+        let (url,): (String,) = m.body().deserialize().ok()?;
+        return Some(Signal::Received { device, url });
     }
     if iface_name.as_deref() == Some(iface::CONVERSATIONS) {
         // conversationLoaded, conversationRemoved, attachmentReceived: the
