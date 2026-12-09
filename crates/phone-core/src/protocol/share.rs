@@ -49,6 +49,40 @@ pub fn file_url(p: &Path) -> String {
     s
 }
 
+/// The local path a received share names: a `file://` URL decoded, a bare
+/// absolute path as it is (kdeconnectd's text shares), else empty (a link).
+pub fn local_path(url: &str) -> String {
+    if url.starts_with('/') {
+        return url.to_owned();
+    }
+    let Some(rest) = url.strip_prefix("file://") else {
+        return String::new();
+    };
+    // file://host/path: only the local host.
+    let path = match rest.find('/') {
+        Some(0) => rest,
+        Some(i) if &rest[..i] == "localhost" => &rest[i..],
+        _ => return String::new(),
+    };
+    let b = path.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = |c: u8| (c as char).to_digit(16);
+        if b[i] == b'%'
+            && i + 2 < b.len()
+            && let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2]))
+        {
+            out.push((h * 16 + l) as u8);
+            i += 3;
+            continue;
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,5 +104,21 @@ mod tests {
                 .unwrap_err()
                 .contains("no such file")
         );
+    }
+
+    #[test]
+    fn a_received_url_names_its_local_file() {
+        assert_eq!(
+            local_path("file:///home/me/Downloads/a%20b%23%C3%A4.txt"),
+            "/home/me/Downloads/a b#ä.txt"
+        );
+        assert_eq!(local_path("file://localhost/x/y"), "/x/y");
+        assert_eq!(
+            local_path("/tmp/kdeconnect-abc.txt"),
+            "/tmp/kdeconnect-abc.txt"
+        );
+        assert_eq!(local_path("https://example.org/a"), "");
+        assert_eq!(local_path("file://nas/x"), "");
+        assert_eq!(local_path("file:///bad%2"), "/bad%2");
     }
 }

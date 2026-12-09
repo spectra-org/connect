@@ -10,7 +10,7 @@ pub mod share;
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Message, PhoneState};
+use crate::model::{Contact, Message, PhoneState};
 
 /// Bumped on any change a peer of another version could misread.
 pub const VERSION: u32 = 1;
@@ -148,6 +148,45 @@ pub enum ClientMsg {
         to: Vec<String>,
         text: String,
     },
+    /// Marks a conversation seen in the window: it no longer counts as
+    /// unread (`Device::unread`) until a newer message comes. Not for a host.
+    Seen {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+        thread: i64,
+    },
+    /// The phone's contacts (names for the numbers). Not for a host.
+    Contacts {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+    },
+    /// Mounts the phone's storage (KDE Connect's SFTP plugin) and answers
+    /// `done` once it is mounted or failed; the state then has its
+    /// `storage` (mount point, the phone's storage folders).
+    Mount {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+    },
+    Unmount {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+    },
+    /// The messages window is to show this device: the service tells every
+    /// `app` client now and each new one (`show`).
+    Show {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+    },
     /// Stops the service.
     Quit,
 }
@@ -171,11 +210,17 @@ pub enum ServerMsg {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         error: String,
     },
-    /// The answer to `conversations`: each one's newest message, newest first.
+    /// The answer to `conversations`: each one's newest message, newest
+    /// first; `unread`: the conversations that count as unread; `synced`:
+    /// when the phone last sent messages (ms; 0: not since the service started).
     Conversations {
         seq: u64,
         device: String,
         conversations: Vec<Message>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        unread: Vec<i64>,
+        #[serde(default)]
+        synced: i64,
     },
     /// The answer to `messages`: newest first.
     Messages {
@@ -186,6 +231,22 @@ pub enum ServerMsg {
     },
     /// A message kdeconnectd just learnt of (new, or fetched from the phone).
     Sms { device: String, message: Message },
+    /// The answer to `contacts`.
+    Contacts {
+        seq: u64,
+        device: String,
+        contacts: Vec<Contact>,
+    },
+    /// Something the phone sent arrived (KDE Connect's share plugin):
+    /// a file (`url` file://, `path` its local path) or a link (`url`).
+    Received {
+        device: String,
+        url: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        path: String,
+    },
+    /// The messages window is to show this device (to `app` clients).
+    Show { device: String },
     /// The service stops.
     Bye,
 }
@@ -206,7 +267,12 @@ impl ClientMsg {
             | ClientMsg::Unpair { seq, .. }
             | ClientMsg::Conversations { seq, .. }
             | ClientMsg::Messages { seq, .. }
-            | ClientMsg::SendSms { seq, .. } => *seq,
+            | ClientMsg::SendSms { seq, .. }
+            | ClientMsg::Seen { seq, .. }
+            | ClientMsg::Contacts { seq, .. }
+            | ClientMsg::Mount { seq, .. }
+            | ClientMsg::Unmount { seq, .. }
+            | ClientMsg::Show { seq, .. } => *seq,
         }
     }
 
@@ -217,6 +283,8 @@ impl ClientMsg {
             ClientMsg::Conversations { .. }
                 | ClientMsg::Messages { .. }
                 | ClientMsg::SendSms { .. }
+                | ClientMsg::Seen { .. }
+                | ClientMsg::Contacts { .. }
         )
     }
 }

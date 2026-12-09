@@ -2,10 +2,12 @@
 //! service sends whole on every change.
 
 pub mod sms;
+pub mod storage;
 
 use serde::{Deserialize, Serialize};
 
-pub use sms::{Attachment, Message, MessageKind};
+pub use sms::{Attachment, Contact, Message, MessageKind};
+pub use storage::{Storage, StorageDir};
 
 /// Everything a client sees of KDE Connect.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -40,6 +42,17 @@ pub struct Device {
     /// What can be done with it now (its plugins loaded).
     #[serde(default)]
     pub can: Can,
+    /// The phone's storage (the SFTP plugin); `None` while not loaded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage: Option<Storage>,
+    /// Conversations whose newest message is unread on the phone and was not
+    /// seen in the window. A count only: a host sees nothing of a message.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub unread: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// A pairing in progress.
@@ -89,6 +102,8 @@ pub struct Can {
     pub share: bool,
     pub sms: bool,
     pub commands: bool,
+    /// Its storage can be mounted (the SFTP plugin).
+    pub browse: bool,
 }
 
 impl PhoneState {

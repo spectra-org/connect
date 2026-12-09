@@ -64,3 +64,34 @@ pub struct Attachment {
     /// The phone's file name of the part.
     pub id: String,
 }
+
+/// A contact from the phone (KDE Connect's contacts plugin keeps them as
+/// vCards): its name and numbers. Private like a message.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Contact {
+    pub name: String,
+    pub numbers: Vec<String>,
+}
+
+/// What a number is matched by: its last nine digits (or all, when fewer),
+/// so `+49 170 1234567` and `0170 1234567` are one number.
+pub fn number_key(number: &str) -> String {
+    let digits: Vec<char> = number.chars().filter(char::is_ascii_digit).collect();
+    digits[digits.len().saturating_sub(9)..].iter().collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_match_by_their_end() {
+        assert_eq!(number_key("+49 170 1234567"), number_key("0170 1234567"));
+        assert_ne!(
+            number_key("+49 170 0000 0001"),
+            number_key("+49 170 0000 0002")
+        );
+        assert_eq!(number_key("112"), "112");
+        assert_eq!(number_key("Alice"), "");
+    }
+}
