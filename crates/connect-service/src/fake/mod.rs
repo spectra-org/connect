@@ -3,6 +3,7 @@
 //! bus). Tests change its world and it sends kdeconnectd's signals.
 
 mod ifaces;
+mod notify;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -42,6 +43,10 @@ pub struct FakeDevice {
     pub mount_error: String,
     /// kdeconnectd's verification key (from both certificates).
     pub key: String,
+    /// Plugins turned off in its plugin config.
+    pub disabled: Vec<String>,
+    /// Forwarded notifications kdeconnectd holds: id, app, title, text.
+    pub notifications: Vec<[String; 4]>,
 }
 
 impl FakeDevice {
@@ -56,6 +61,7 @@ impl FakeDevice {
             plugin::COMMANDS,
             plugin::SMS,
             plugin::SFTP,
+            plugin::NOTIFICATIONS,
         ];
         FakeDevice {
             id: id.into(),
@@ -75,6 +81,8 @@ impl FakeDevice {
             mount_fails: None,
             mount_error: String::new(),
             key: "4F2A91C7".into(),
+            disabled: Vec::new(),
+            notifications: Vec::new(),
         }
     }
 
@@ -169,6 +177,8 @@ impl Fake {
         let dp = device_path(&id);
         let has = |p: (&str, &str)| d.plugins.iter().any(|x| x == p.0);
         let sftp = has(plugin::SFTP);
+        let notes = has(plugin::NOTIFICATIONS);
+        let note_ids: Vec<String> = d.notifications.iter().map(|n| n[0].clone()).collect();
         let (bat, net, ping, find, share, cmds) = (
             has(plugin::BATTERY),
             has(plugin::NETWORK),
@@ -226,6 +236,20 @@ impl Fake {
             s.at(plugin_path(&id, plugin::COMMANDS), ifaces::Commands(a()))
                 .await
                 .unwrap();
+        }
+        if notes {
+            let base = plugin_path(&id, plugin::NOTIFICATIONS);
+            s.at(base.as_str(), notify::Notifications(w.clone(), id.clone()))
+                .await
+                .unwrap();
+            for n in note_ids {
+                s.at(
+                    format!("{base}/{n}"),
+                    notify::Notification(w.clone(), id.clone(), n),
+                )
+                .await
+                .unwrap();
+            }
         }
         emit(
             &self.conn,

@@ -4,6 +4,7 @@
 //! copies these names and signatures.
 
 mod actions;
+mod manage;
 mod read;
 pub mod sms;
 pub mod storage;
@@ -32,6 +33,9 @@ pub mod iface {
     pub const SFTP: &str = "org.kde.kdeconnect.device.sftp";
     /// An adaptor on the device's own path (not the sms plugin's).
     pub const CONVERSATIONS: &str = "org.kde.kdeconnect.device.conversations";
+    pub const NOTIFICATIONS: &str = "org.kde.kdeconnect.device.notifications";
+    /// One forwarded notification, under the plugin's path.
+    pub const NOTIFICATION: &str = "org.kde.kdeconnect.device.notifications.notification";
 }
 
 /// The plugins (`loadedPlugins`) and the last part of their object paths.
@@ -44,6 +48,7 @@ pub mod plugin {
     pub const COMMANDS: (&str, &str) = ("kdeconnect_remotecommands", "remotecommands");
     pub const SMS: (&str, &str) = ("kdeconnect_sms", "sms");
     pub const SFTP: (&str, &str) = ("kdeconnect_sftp", "sftp");
+    pub const NOTIFICATIONS: (&str, &str) = ("kdeconnect_notifications", "notifications");
 }
 
 pub fn device_path(id: &str) -> String {

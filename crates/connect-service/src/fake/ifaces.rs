@@ -21,6 +21,11 @@ impl Daemon {
             .collect()
     }
 
+    #[zbus(name = "forceOnNetworkChange")]
+    fn force_on_network_change(&self) {
+        self.0.lock().unwrap().call("refresh".into());
+    }
+
     #[zbus(property, name = "pairingRequests")]
     fn pairing_requests(&self) -> Vec<String> {
         let w = self.0.lock().unwrap();
@@ -101,12 +106,51 @@ impl Device {
         self.get(|d| d.pair_state())
     }
 
+    /// Known once it said hello (in reach); a device kdeconnectd loaded from
+    /// its trusted list has no capabilities until then.
+    #[zbus(property, name = "supportedPlugins")]
+    fn supported_plugins(&self) -> Vec<String> {
+        self.get(|d| {
+            if d.reachable {
+                d.plugins.clone()
+            } else {
+                Vec::new()
+            }
+        })
+    }
+
+    #[zbus(name = "isPluginEnabled")]
+    fn is_plugin_enabled(&self, plugin: String) -> bool {
+        self.get(|d| !d.disabled.contains(&plugin))
+    }
+
+    #[zbus(name = "setPluginEnabled")]
+    async fn set_plugin_enabled(
+        &self,
+        #[zbus(connection)] conn: &Connection,
+        plugin: String,
+        enabled: bool,
+    ) {
+        {
+            let mut w = self.0.lock().unwrap();
+            w.call(format!("plugin {} {plugin} {enabled}", self.1));
+            let d = w.devices.get_mut(&self.1).unwrap();
+            d.disabled.retain(|p| p != &plugin);
+            if !enabled {
+                d.disabled.push(plugin);
+            }
+        }
+        let p = device_path(&self.1);
+        emit(conn, &p, iface::DEVICE, "pluginsChanged", &()).await;
+    }
+
     /// Plugins load only while paired and in reach, as in kdeconnectd.
     #[zbus(name = "loadedPlugins")]
     fn loaded_plugins(&self) -> Vec<String> {
         self.get(|d| {
             if d.paired && d.reachable {
-                d.plugins.clone()
+                let on = |p: &&String| !d.disabled.contains(p);
+                d.plugins.iter().filter(on).cloned().collect()
             } else {
                 Vec::new()
             }

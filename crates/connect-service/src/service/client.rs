@@ -48,9 +48,9 @@ async fn client(s: UnixStream, hub: Arc<Hub>) {
                     Ok(ClientMsg::Hello { role: r, .. }) => {
                         role = r;
                         // The window learns which device it is to show.
-                        let shown = hub.window.lock().unwrap().clone();
-                        if r == Role::App && !shown.is_empty() {
-                            vec![ServerMsg::Show { device: shown }]
+                        let (device, page) = hub.window.lock().unwrap().clone();
+                        if r == Role::App && !device.is_empty() {
+                            vec![ServerMsg::Show { device, page }]
                         } else {
                             Vec::new()
                         }
@@ -79,8 +79,11 @@ async fn client(s: UnixStream, hub: Arc<Hub>) {
                     let path = share::local_path(&url);
                     vec![ServerMsg::Received { device, url, path }]
                 }
-                Ok(Event::Show { device }) if role == Role::App => {
-                    vec![ServerMsg::Show { device }]
+                Ok(Event::Show { device, page }) if role == Role::App => {
+                    vec![ServerMsg::Show { device, page }]
+                }
+                Ok(Event::Notified { device }) if role.sees_sms() => {
+                    vec![ServerMsg::Notified { device }]
                 }
                 Ok(Event::Bye) => {
                     let _ = send(&mut w, &ServerMsg::Bye).await;

@@ -1,7 +1,7 @@
 use spectra_connect::{cli, service};
 
 const USAGE: &str = "\
-spectra-connect: your phone or another device on the desktop, through KDE Connect (kdeconnectd)
+spectra-connect: your phones, tablets and computers on the desktop, through KDE Connect (kdeconnectd)
 
   serve                            the service (the home-manager unit runs it)
   status [--json]                  devices, battery, network
@@ -11,18 +11,27 @@ spectra-connect: your phone or another device on the desktop, through KDE Connec
   send <device> <file|url>...      files and links to the phone
   text <device> <text>             text onto the phone's clipboard
   run <device> [command]           the phone's commands; one by name
-  pair|unpair <device>             ask to pair; forget the pairing
+  pair <device>                    ask to pair: the key, then up to 30 s for the other side
+  unpair <device>                  forget the pairing
+|unpair <device>             ask to pair; forget the pairing
   accept|reject <device>           answer the phone's pairing request
   sms list <device>                conversations, newest first
   sms read <device> <conv> [n]     a conversation's newest messages
   sms send <device> <conv|+num,…> <text>
   mount|unmount <device>           the phone's storage (KDE Connect's SFTP plugin)
-  messages [device]                the messages window (open, or here)
-  app [open|toggle|close|quit]     the messages window
+  plugins <device>                 its KDE Connect plugins, on or off
+  plugin <device> <id> on|off       turn one on or off (kdeconnectd's plugin config)
+  notifications <device>           what it forwarded that kdeconnectd still holds
+  refresh                          look for devices again
+  messages [device]                the window on the Messages page
+  app [open|toggle|close|quit] [device] [--page <page>]
+                                   the window; pages: overview, messages, files,
+                                   commands, notifications, settings
+|toggle|close|quit]     the messages window
   quit                             stop the service
 
 <device> is a name, an id or the start of either; `-` is the default
-(the config's `device`, else the one paired device in reach).";
+(the first paired device in reach in [connect] devices).";
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -35,7 +44,7 @@ fn main() -> anyhow::Result<()> {
             println!("{USAGE}");
             Ok(())
         }
-        "app" => cli::app::run(spectra_qsapp::Args::parse(args[1..].to_vec())?),
+        "app" if let Some(r) = cli::app_alone(&args[1..]) => r,
         "serve" => spectra_rt::block_on(service::serve(service::Opts::session(cli::socket()?))),
         _ => {
             let r = spectra_rt::block_on(cli::run(cmd, &args[1..]));

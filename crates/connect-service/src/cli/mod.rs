@@ -2,16 +2,22 @@
 //! `cli`). It starts the service when none runs.
 
 pub mod app;
+mod manage;
 mod print;
+mod window;
+
+use manage::{notifications, pair, plugins};
+pub use window::app_alone;
+use window::window;
 
 use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{Context, bail};
-use spectra_connect_core::launch;
 use spectra_connect_core::model::{ConnectState, Message};
 use spectra_connect_core::paths::{self, env};
 use spectra_connect_core::protocol::{ClientMsg, Role, ServerMsg, share};
+use spectra_connect_core::{config, launch};
 use spectra_servicekit::link::{Link, connect_or_start};
 
 pub use print::status_text;
@@ -20,6 +26,8 @@ pub use print::status_text;
 const WAIT: Duration = Duration::from_secs(10);
 /// `sms read`: messages from the phone end once none came for this long.
 const QUIET: Duration = Duration::from_millis(800);
+/// `pair`: how long the other side has to accept (kdeconnectd gives up then too).
+const PAIR_WAIT: Duration = Duration::from_secs(30);
 
 pub fn socket() -> anyhow::Result<PathBuf> {
     paths::socket(&env).context("no XDG_RUNTIME_DIR (or SPECTRA_SOCKET)")
@@ -79,6 +87,11 @@ pub async fn run(cmd: &str, args: &[String]) -> anyhow::Result<()> {
     let (mut link, state) = connect().await?;
     let d = || dev(args.first());
     let rest = || args.get(1..).unwrap_or_default().join(" ");
+    let order = || {
+        config::load(&config::source(&env))
+            .unwrap_or_default()
+            .devices
+    };
     let msg = match cmd {
         "status" => {
             if args.first().is_some_and(|a| a == "--json") {
@@ -126,7 +139,7 @@ pub async fn run(cmd: &str, args: &[String]) -> anyhow::Result<()> {
         },
         "run" => {
             if args.len() < 2 {
-                let dv = state.find(&d(), None).map_err(anyhow::Error::msg)?;
+                let dv = state.find(&d(), &order()).map_err(anyhow::Error::msg)?;
                 for c in &dv.commands {
                     println!("{}\t{}", c.name, c.command);
                 }
@@ -138,10 +151,7 @@ pub async fn run(cmd: &str, args: &[String]) -> anyhow::Result<()> {
                 command: rest(),
             }
         }
-        "pair" => ClientMsg::Pair {
-            seq: 1,
-            device: d(),
-        },
+        "pair" => return pair(&mut link, &state, &d(), &order()).await,
         "accept" => ClientMsg::Accept {
             seq: 1,
             device: d(),
@@ -163,20 +173,32 @@ pub async fn run(cmd: &str, args: &[String]) -> anyhow::Result<()> {
             seq: 1,
             device: d(),
         },
-        "messages" => {
-            let (device, rest) = messages_args(args);
-            if let Some(dv) = device.first() {
-                command(
-                    &mut link,
-                    ClientMsg::Show {
-                        seq: 1,
-                        device: dev(Some(dv)),
-                    },
-                )
-                .await?;
+        "messages" => return window(&mut link, args, "messages").await,
+        "app" => return window(&mut link, args, "").await,
+        "plugins" => return plugins(&mut link, &d()).await,
+        "plugin" => {
+            let (Some(plugin), Some(on)) = (args.get(1), args.get(2)) else {
+                bail!("plugin <device> <id> on|off");
+            };
+            let enabled = match on.as_str() {
+                "on" => true,
+                "off" => false,
+                _ => bail!("plugin <device> <id> on|off"),
+            };
+            let plugin = if plugin.starts_with("kdeconnect_") {
+                plugin.clone()
+            } else {
+                format!("kdeconnect_{plugin}")
+            };
+            ClientMsg::SetPlugin {
+                seq: 1,
+                device: d(),
+                plugin,
+                enabled,
             }
-            return app::run(spectra_qsapp::Args::parse(rest)?);
         }
+        "refresh" => ClientMsg::Refresh { seq: 1 },
+        "notifications" => return notifications(&mut link, &d()).await,
         _ => bail!("unknown command {cmd:?} (spectra-connect help)"),
     };
     command(&mut link, msg).await
@@ -306,34 +328,5 @@ async fn sms(link: &mut Link, args: &[String]) -> anyhow::Result<()> {
             .await
         }
         _ => bail!("sms list|read|send (spectra-connect help)"),
-    }
-}
-
-/// `messages [device] [--qs <path>] [--shell-dir <dir>]`: the device, and
-/// the words for the window (`spectra_qsapp::Args`).
-fn messages_args(args: &[String]) -> (Vec<String>, Vec<String>) {
-    let (mut device, mut rest) = (Vec::new(), Vec::new());
-    let mut it = args.iter().cloned();
-    while let Some(a) = it.next() {
-        if a == "--qs" || a == "--shell-dir" {
-            rest.push(a);
-            rest.extend(it.next());
-        } else {
-            device.push(a);
-        }
-    }
-    (device, rest)
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn messages_takes_a_device_and_the_window_s_flags() {
-        let w = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
-        assert_eq!(
-            super::messages_args(&w("pixel --shell-dir /x")),
-            (w("pixel"), w("--shell-dir /x"))
-        );
-        assert_eq!(super::messages_args(&[]), (vec![], vec![]));
     }
 }

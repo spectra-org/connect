@@ -1,11 +1,14 @@
-//! The phones as kdeconnectd knows them: one snapshot (`ConnectState`) that the
-//! service sends whole on every change.
+//! The devices as kdeconnectd knows them: one snapshot (`ConnectState`) that
+//! the service sends whole on every change.
 
+pub mod order;
+pub mod plugins;
 pub mod sms;
 pub mod storage;
 
 use serde::{Deserialize, Serialize};
 
+pub use plugins::{Notification, PluginState};
 pub use sms::{Attachment, Contact, Message, MessageKind};
 pub use storage::{Storage, StorageDir};
 
@@ -18,7 +21,7 @@ pub struct ConnectState {
     pub devices: Vec<Device>,
 }
 
-/// One device kdeconnectd knows (usually a phone).
+/// One device kdeconnectd knows (a phone, a tablet, a computer, a TV).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Device {
     /// kdeconnectd's id (stable across sessions).
@@ -30,19 +33,19 @@ pub struct Device {
     pub reachable: bool,
     pub paired: bool,
     pub pairing: Pairing,
-    /// `None`: no battery plugin loaded or the phone did not say.
+    /// `None`: no battery plugin loaded or the device did not say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub battery: Option<Battery>,
     /// `None`: no connectivity plugin loaded or no cellular network.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub network: Option<Network>,
-    /// The commands the phone offers to run on itself (remotecommands).
+    /// The commands the device offers to run on itself (remotecommands).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub commands: Vec<Command>,
     /// What can be done with it now (its plugins loaded).
     #[serde(default)]
     pub can: Can,
-    /// The phone's storage (the SFTP plugin); `None` while not loaded.
+    /// The device's storage (the SFTP plugin); `None` while not loaded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage: Option<Storage>,
     /// Conversations whose newest message is unread on the phone and was not
@@ -53,9 +56,28 @@ pub struct Device {
     /// (kdeconnectd's `verificationKey`, 8 hex digits); empty otherwise.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub key: String,
+    /// The plugins it offers (kdeconnectd's `supportedPlugins`), kept from
+    /// when it was last in reach: kdeconnectd knows them only then.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub supported: Vec<String>,
+    /// What it does once in reach (its supported plugins); `can` is what
+    /// works now.
+    #[serde(default)]
+    pub has: Can,
+    /// While away: when it was last in reach (unix ms; 0: unknown).
+    /// 0 while in reach.
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub seen: i64,
+    /// While away: the charge it last said (`battery` is `None` then).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_battery: Option<Battery>,
 }
 
 fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+fn is_zero_i64(n: &i64) -> bool {
     *n == 0
 }
 
@@ -65,9 +87,9 @@ fn is_zero(n: &u32) -> bool {
 pub enum Pairing {
     #[default]
     None,
-    /// We asked; the phone has not answered yet.
+    /// We asked; the device has not answered yet.
     Requested,
-    /// The phone asks: accept or reject.
+    /// The device asks: accept or reject.
     Incoming,
 }
 
@@ -86,7 +108,7 @@ pub struct Network {
     pub strength: u8,
 }
 
-/// A command the phone offers (KDE Connect's "Run command" on the phone).
+/// A command the device offers (KDE Connect's "Run command" on the phone).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Command {
     pub key: String,
@@ -94,8 +116,8 @@ pub struct Command {
     pub command: String,
 }
 
-/// The actions a device takes now; each needs its plugin loaded, which
-/// kdeconnectd does only while it is paired and reachable.
+/// The actions a device takes; each needs its plugin, which kdeconnectd
+/// loads only while it is paired and reachable.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Can {
@@ -108,19 +130,19 @@ pub struct Can {
     pub commands: bool,
     /// Its storage can be mounted (the SFTP plugin).
     pub browse: bool,
+    /// It forwards its notifications here.
+    pub notifications: bool,
 }
 
 impl ConnectState {
     /// The device `query` names: its id, its name (any case) or the start of
-    /// either when only one fits. Empty: `default` (the config's), else the
-    /// one paired device in reach, else the one paired device.
-    pub fn find(&self, query: &str, default: Option<&str>) -> Result<&Device, String> {
+    /// either when only one fits. Empty: the first paired device in reach in
+    /// `order` (`[connect] devices`, `order::paired`), else the first paired
+    /// one in that order.
+    pub fn find(&self, query: &str, order: &[String]) -> Result<&Device, String> {
         let query = query.trim();
         if query.is_empty() {
-            if let Some(d) = default.filter(|d| !d.trim().is_empty()) {
-                return self.find(d, None);
-            }
-            return self.only_paired();
+            return self.first(order);
         }
         let q = query.to_lowercase();
         if let Some(d) = self
@@ -147,21 +169,15 @@ impl ConnectState {
         }
     }
 
-    fn only_paired(&self) -> Result<&Device, String> {
-        let paired = || self.devices.iter().filter(|d| d.paired);
-        let reach: Vec<&Device> = paired().filter(|d| d.reachable).collect();
-        if let [d] = reach.as_slice() {
+    fn first(&self, order: &[String]) -> Result<&Device, String> {
+        let paired = order::paired(&self.devices, order);
+        if let Some(d) = paired.iter().find(|d| d.reachable).or(paired.first()) {
             return Ok(d);
         }
-        let all: Vec<&Device> = paired().collect();
-        match all.as_slice() {
-            [d] => Ok(d),
-            [] => Err("no paired device (pair your phone in the KDE Connect app)".into()),
-            _ => Err(format!(
-                "several paired devices, name one: {}",
-                names(all.iter().copied())
-            )),
+        if self.devices.iter().any(|d| d.paired) {
+            return Err("no paired device in [connect] devices: name one".into());
         }
+        Err("no paired device (pair one: spectra-connect app open)".into())
     }
 }
 
@@ -183,6 +199,10 @@ mod tests {
         }
     }
 
+    fn order(o: &[&str]) -> Vec<String> {
+        o.iter().map(|s| s.to_string()).collect()
+    }
+
     #[test]
     fn finds_by_id_name_and_unique_start() {
         let s = ConnectState {
@@ -193,30 +213,43 @@ mod tests {
                 dev("b3", "Tab old", false, false),
             ],
         };
-        assert_eq!(s.find("a1", None).unwrap().name, "Pixel");
-        assert_eq!(s.find("pixel", None).unwrap().id, "a1");
-        assert_eq!(s.find("Pix", None).unwrap().id, "a1");
-        assert!(s.find("tab", None).unwrap_err().contains("several"));
-        assert_eq!(s.find("tablet", None).unwrap().id, "b2");
-        assert!(s.find("nope", None).unwrap_err().contains("no device"));
+        let all = order::all();
+        assert_eq!(s.find("a1", &all).unwrap().name, "Pixel");
+        assert_eq!(s.find("pixel", &all).unwrap().id, "a1");
+        assert_eq!(s.find("Pix", &all).unwrap().id, "a1");
+        assert!(s.find("tab", &all).unwrap_err().contains("several"));
+        assert_eq!(s.find("tablet", &all).unwrap().id, "b2");
+        assert!(s.find("nope", &all).unwrap_err().contains("no device"));
     }
 
     #[test]
-    fn empty_takes_the_default_then_the_one_paired_in_reach() {
+    fn empty_takes_the_first_in_reach_in_the_order() {
         let mut s = ConnectState {
             available: true,
             devices: vec![
                 dev("a1", "Pixel", true, true),
-                dev("b2", "Tablet", true, false),
+                dev("b2", "Tablet", true, true),
+                dev("c3", "Stranger", false, true),
             ],
         };
-        assert_eq!(s.find("", None).unwrap().id, "a1");
-        assert_eq!(s.find("", Some("tablet")).unwrap().id, "b2");
+        assert_eq!(s.find("", &order(&["*"])).unwrap().id, "a1", "by name");
+        assert_eq!(s.find(" ", &order(&["tablet", "*"])).unwrap().id, "b2");
+        s.devices[1].reachable = false;
+        assert_eq!(s.find("", &order(&["tablet", "*"])).unwrap().id, "a1");
         s.devices[0].reachable = false;
-        assert!(s.find("", None).unwrap_err().contains("several paired"));
-        s.devices.remove(1);
-        assert_eq!(s.find(" ", None).unwrap().id, "a1", "the one paired");
+        assert_eq!(
+            s.find("", &order(&["tablet", "*"])).unwrap().id,
+            "b2",
+            "none in reach: the first"
+        );
+        let e = s.find("", &order(&["nope"])).unwrap_err();
+        assert!(e.contains("[connect] devices"), "{e}");
         s.devices[0].paired = false;
-        assert!(s.find("", None).unwrap_err().contains("no paired"));
+        s.devices[1].paired = false;
+        assert!(
+            s.find("", &order(&["*"]))
+                .unwrap_err()
+                .contains("no paired")
+        );
     }
 }

@@ -131,3 +131,33 @@ fn storage_and_unread_in_the_state() {
         "{none}"
     );
 }
+
+#[test]
+fn window_messages_read_and_notifications_are_private() {
+    let m: ClientMsg = serde_json::from_str(
+        r#"{"type":"set_plugin","seq":3,"device":"p","plugin":"kdeconnect_ping","enabled":false}"#,
+    )
+    .unwrap();
+    assert_eq!(m.seq(), 3);
+    assert!(!m.is_private());
+    let m: ClientMsg = serde_json::from_str(r#"{"type":"refresh","seq":5}"#).unwrap();
+    assert_eq!(m, ClientMsg::Refresh { seq: 5 });
+    let m: ClientMsg = serde_json::from_str(r#"{"type":"notifications","seq":1}"#).unwrap();
+    assert!(m.is_private() && !m.is_sms());
+    let m: ClientMsg =
+        serde_json::from_str(r#"{"type":"show","device":"p","page":"settings"}"#).unwrap();
+    assert_eq!(
+        m,
+        ClientMsg::Show {
+            seq: 0,
+            device: "p".into(),
+            page: "settings".into()
+        }
+    );
+    let s = serde_json::to_string(&ServerMsg::Show {
+        device: "p".into(),
+        page: String::new(),
+    })
+    .unwrap();
+    assert_eq!(s, r#"{"type":"show","device":"p"}"#);
+}

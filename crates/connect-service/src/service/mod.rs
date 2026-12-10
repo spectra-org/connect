@@ -6,6 +6,7 @@ mod client;
 mod commands;
 mod contacts;
 mod follow;
+mod memory;
 mod seen;
 mod sms_cache;
 
@@ -22,6 +23,7 @@ use spectra_connect_core::protocol::{ServerMsg, VERSION};
 use spectra_rt::sync::{broadcast, watch};
 
 use crate::kdeconnect::Kdc;
+use memory::Memory;
 use sms_cache::SmsCache;
 
 pub struct Opts {
@@ -34,6 +36,8 @@ pub struct Opts {
     pub contacts: Option<PathBuf>,
     /// Where the conversations the window has seen are kept.
     pub seen: Option<PathBuf>,
+    /// Where what kdeconnectd forgets of an away device is kept.
+    pub memory: Option<PathBuf>,
 }
 
 impl Opts {
@@ -49,6 +53,7 @@ impl Opts {
             config: None,
             contacts: data.map(|d| d.join("kpeoplevcard")),
             seen: paths::state_dir(&env).map(|d| d.join("seen.json")),
+            memory: paths::state_dir(&env).map(|d| d.join("devices.json")),
         }
     }
 }
@@ -68,6 +73,11 @@ pub enum Event {
     /// The window is to show this device (`app` clients).
     Show {
         device: String,
+        page: String,
+    },
+    /// The device's forwarded notifications changed (`app`, `cli`).
+    Notified {
+        device: String,
     },
     Bye,
 }
@@ -77,10 +87,11 @@ pub struct Hub {
     pub state: watch::Sender<ConnectState>,
     pub events: broadcast::Sender<Event>,
     pub sms: Mutex<SmsCache>,
+    pub memory: Mutex<Memory>,
     pub hello: ServerMsg,
     pub stop: spectra_rt::sync::Notify,
-    /// The device the window shows (`show`; empty: its own choice).
-    pub window: Mutex<String>,
+    /// The device and page the window shows (`show`; empty: its own choice).
+    pub window: Mutex<(String, String)>,
     /// Devices whose conversations were asked of the phone since their SMS
     /// plugin loaded.
     asked: Mutex<BTreeSet<String>>,
@@ -127,6 +138,7 @@ pub async fn serve(o: Opts) -> anyhow::Result<()> {
         state,
         events,
         sms: Mutex::new(sms),
+        memory: Mutex::new(Memory::load(o.memory)),
         hello: ServerMsg::Hello {
             version: VERSION,
             pid: std::process::id(),
@@ -134,7 +146,7 @@ pub async fn serve(o: Opts) -> anyhow::Result<()> {
             exe: me.exe,
         },
         stop: spectra_rt::sync::Notify::new(),
-        window: Mutex::new(String::new()),
+        window: Mutex::new(Default::default()),
         asked: Mutex::new(BTreeSet::new()),
         contacts: o.contacts,
         config: o.config,
@@ -152,6 +164,7 @@ pub async fn serve(o: Opts) -> anyhow::Result<()> {
     let server = spectra_rt::spawn(client::accept(listener, hub.clone()));
     let shutdown = spectra_servicekit::signal::shutdown()?;
     spectra_rt::future::or(shutdown, hub.stop.notified()).await;
+    hub.memory.lock().unwrap().save();
     let _ = hub.events.send(Event::Bye);
     spectra_rt::time::sleep(Duration::from_millis(100)).await;
     release.release();

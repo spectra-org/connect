@@ -96,13 +96,17 @@ async fn contacts_and_show_go_to_the_window() {
     let show = ClientMsg::Show {
         seq: 4,
         device: "pix".into(),
+        page: "messages".into(),
     };
     assert_eq!(done(&mut cli, show).await, "");
     let shown = |m: ServerMsg| match m {
-        ServerMsg::Show { device } => Some(device),
+        ServerMsg::Show { device, page } => Some(format!("{device} {page}")),
         _ => None,
     };
-    assert_eq!(app.within(WAIT, shown).await.as_deref(), Some("p1"));
+    assert_eq!(
+        app.within(WAIT, shown).await.as_deref(),
+        Some("p1 messages")
+    );
     assert_eq!(
         cli.within(Duration::from_millis(300), shown).await,
         None,
@@ -110,6 +114,9 @@ async fn contacts_and_show_go_to_the_window() {
     );
     // A window that comes later is told at once.
     let (mut late, _) = client(&r, Role::App).await;
-    assert_eq!(late.within(WAIT, shown).await.as_deref(), Some("p1"));
+    assert_eq!(
+        late.within(WAIT, shown).await.as_deref(),
+        Some("p1 messages")
+    );
     stop(cli, r).await;
 }

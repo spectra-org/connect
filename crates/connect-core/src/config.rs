@@ -1,13 +1,15 @@
 //! The connect config: connect.toml's keys, or the `[connect]` table of Spectra's
-//! config.toml (`file` says which). Pairing and the phone's own settings stay
+//! config.toml (`file` says which). Pairing and the devices' own settings stay
 //! in KDE Connect.
 
 pub mod file;
+mod shell;
 
 use anyhow::bail;
 use serde::{Deserialize, Serialize};
 
 pub use file::{Source, load, source};
+pub use shell::{Away, Bar, BarLook, Menu};
 
 /// `[sms]`: the conversations.
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
@@ -25,7 +27,7 @@ impl Default for Sms {
     }
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, schemars::JsonSchema, Default)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     /// Use the connect app (on where it is installed unless set).
@@ -34,10 +36,29 @@ pub struct Config {
     #[serde(skip)]
     #[schemars(skip)]
     pub enable_set: bool,
-    /// The device a command goes to when none is named: its name or id.
-    /// Empty: the one paired device in reach.
-    pub device: String,
+    /// The order of the paired devices in Spectra's menu, the window and the
+    /// lock: names (any case) or ids, `"*"` the rest by name; a paired device
+    /// none of them names is left out. A command without a device goes to the
+    /// first one in reach in this order.
+    pub devices: Vec<String>,
     pub sms: Sms,
+    /// `[menu]`: Spectra's connect menu (the bar entry's popout).
+    pub menu: Menu,
+    /// `[bar]`: Spectra's connect bar entry.
+    pub bar: Bar,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            enable: false,
+            enable_set: false,
+            devices: crate::model::order::all(),
+            sms: Sms::default(),
+            menu: Menu::default(),
+            bar: Bar::default(),
+        }
+    }
 }
 
 impl Config {
@@ -45,12 +66,13 @@ impl Config {
         if !(1..=500).contains(&self.sms.messages) {
             bail!("connect: sms.messages must be 1-500");
         }
+        if !(1..=20).contains(&self.menu.max_rows) {
+            bail!("connect: menu.max_rows must be 1-20");
+        }
+        if self.devices.iter().any(|d| d.trim().is_empty()) {
+            bail!("connect: devices: an empty name");
+        }
         Ok(())
-    }
-
-    /// The default device, `None` when unset.
-    pub fn default_device(&self) -> Option<&str> {
-        Some(self.device.trim()).filter(|d| !d.is_empty())
     }
 }
 
@@ -60,24 +82,32 @@ mod tests {
 
     #[test]
     fn own_file_and_spectra_table() {
-        let c = file::parse_connect_toml("device = \"Pixel\"\n[sms]\nmessages = 50\n").unwrap();
+        let c = file::parse_connect_toml(
+            "devices = [\"Pixel\", \"*\"]\n[sms]\nmessages = 50\n[menu]\naway = \"hide\"\nmax_rows = 4\n[bar]\nlook = \"main\"\n",
+        )
+        .unwrap();
         assert!(c.enable && c.enable_set);
-        assert_eq!(c.default_device(), Some("Pixel"));
+        assert_eq!(c.devices, ["Pixel", "*"]);
         assert_eq!(c.sms.messages, 50);
-        let c = file::parse_spectra_toml("[connect]\ndevice = \" \"\n").unwrap();
+        assert_eq!((c.menu.away, c.menu.max_rows), (Away::Hide, 4));
+        assert_eq!(c.bar.look, BarLook::Main);
+        let c = file::parse_spectra_toml("[connect.sms]\nmessages = 30\n").unwrap();
         assert!(!c.enable && !c.enable_set);
-        assert_eq!(c.default_device(), None);
-        assert_eq!(c.sms.messages, 30);
+        assert_eq!(c.devices, ["*"]);
+        assert_eq!((c.menu.away, c.menu.max_rows), (Away::Show, 6));
+        assert_eq!(c.bar.look, BarLook::Devices);
     }
 
     #[test]
     fn bad_values_are_refused() {
-        let e = format!(
-            "{:#}",
-            file::parse_connect_toml("[sms]\nmessages = 0\n").unwrap_err()
+        let e = |t: &str| format!("{:#}", file::parse_connect_toml(t).unwrap_err());
+        assert!(e("[sms]\nmessages = 0\n").contains("1-500"));
+        assert!(e("[menu]\nmax_rows = 0\n").contains("1-20"));
+        assert!(e("devices = [\" \"]\n").contains("empty"));
+        assert!(
+            e("device = \"Pixel\"\n").contains("device"),
+            "the old key is gone"
         );
-        assert!(e.contains("1-500"), "{e}");
-        let e = format!("{:#}", file::parse_connect_toml("nope = 1\n").unwrap_err());
-        assert!(e.starts_with("connect: "), "{e}");
+        assert!(e("nope = 1\n").starts_with("connect: "));
     }
 }

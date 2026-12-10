@@ -25,6 +25,7 @@ pub async fn refresh(hub: &Hub) {
             .map(|d| d.id.clone())
             .collect()
     };
+    hub.memory.lock().unwrap().apply(&mut s, now_ms());
     hub.sms.lock().unwrap().count_into(&mut s);
     hub.state.send_if_modified(|now| {
         let changed = *now != s;
@@ -74,6 +75,10 @@ fn take(hub: &Hub, s: Signal) -> bool {
         }
         Signal::Received { device, url } => {
             let _ = hub.events.send(Event::Received { device, url });
+            false
+        }
+        Signal::Notified { device } => {
+            let _ = hub.events.send(Event::Notified { device });
             false
         }
         Signal::Changed => true,

@@ -23,6 +23,8 @@ pub enum Signal {
     /// The phone sent a file or a link (share plugin's shareReceived):
     /// a file's URL (file://…) once it is complete, or the link.
     Received { device: String, url: String },
+    /// The device's forwarded notifications changed.
+    Notified { device: String },
     /// Something else: read the state again.
     Changed,
 }
@@ -76,6 +78,10 @@ pub fn classify(m: &zbus::Message) -> Option<Signal> {
         let device = device_of(h.path()?.as_str())?.to_owned();
         let (url,): (String,) = m.body().deserialize().ok()?;
         return Some(Signal::Received { device, url });
+    }
+    if iface_name.as_deref() == Some(iface::NOTIFICATIONS) {
+        let device = device_of(h.path()?.as_str())?.to_owned();
+        return Some(Signal::Notified { device });
     }
     if iface_name.as_deref() == Some(iface::CONVERSATIONS) {
         // conversationLoaded, conversationRemoved, attachmentReceived: the

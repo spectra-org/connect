@@ -10,10 +10,20 @@ pub mod share;
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{ConnectState, Contact, Message};
+use crate::model::{ConnectState, Contact, Message, Notification, PluginState};
 
 /// Bumped on any change a peer of another version could misread.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
+
+/// The window's pages (`show`'s `page`), in its tab order.
+pub const PAGES: [&str; 6] = [
+    "overview",
+    "messages",
+    "files",
+    "commands",
+    "notifications",
+    "settings",
+];
 
 /// Who a client is (`hello`'s `role`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,9 +189,42 @@ pub enum ClientMsg {
         #[serde(default)]
         device: String,
     },
-    /// The messages window is to show this device: the service tells every
-    /// `app` client now and each new one (`show`).
+    /// The window is to show this device (on `page`: `overview`, `messages`,
+    /// `files`, `commands`, `notifications`, `settings`; empty: as it is):
+    /// the service tells every `app` client now and each new one (`show`).
     Show {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        page: String,
+    },
+    /// The device's plugins (its supported ones), answered with `plugins`.
+    Plugins {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+    },
+    /// Turns one of the device's plugins on or off (kdeconnectd's per-device
+    /// plugin config; it reloads the device's plugins).
+    SetPlugin {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+        plugin: String,
+        enabled: bool,
+    },
+    /// Looks for devices again (kdeconnectd's `forceOnNetworkChange`).
+    Refresh {
+        #[serde(default)]
+        seq: u64,
+    },
+    /// The notifications the device forwarded that kdeconnectd still holds,
+    /// answered with `notifications`. Not for a host.
+    Notifications {
         #[serde(default)]
         seq: u64,
         #[serde(default)]
@@ -249,8 +292,27 @@ pub enum ServerMsg {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         path: String,
     },
-    /// The messages window is to show this device (to `app` clients).
-    Show { device: String },
+    /// The window is to show this device (to `app` clients).
+    Show {
+        device: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        page: String,
+    },
+    /// The answer to `plugins`, in the window's order.
+    Plugins {
+        seq: u64,
+        device: String,
+        plugins: Vec<PluginState>,
+    },
+    /// The answer to `notifications`.
+    Notifications {
+        seq: u64,
+        device: String,
+        notifications: Vec<Notification>,
+    },
+    /// The device's forwarded notifications changed: ask `notifications`
+    /// again (to `app` and `cli` clients).
+    Notified { device: String },
     /// The service stops.
     Bye,
 }
@@ -276,7 +338,11 @@ impl ClientMsg {
             | ClientMsg::Contacts { seq, .. }
             | ClientMsg::Mount { seq, .. }
             | ClientMsg::Unmount { seq, .. }
-            | ClientMsg::Show { seq, .. } => *seq,
+            | ClientMsg::Show { seq, .. }
+            | ClientMsg::Plugins { seq, .. }
+            | ClientMsg::SetPlugin { seq, .. }
+            | ClientMsg::Refresh { seq }
+            | ClientMsg::Notifications { seq, .. } => *seq,
         }
     }
 
@@ -290,6 +356,12 @@ impl ClientMsg {
                 | ClientMsg::Seen { .. }
                 | ClientMsg::Contacts { .. }
         )
+    }
+
+    /// Whether it reads what a device sent (SMS, forwarded notifications):
+    /// refused to a host.
+    pub fn is_private(&self) -> bool {
+        self.is_sms() || matches!(self, ClientMsg::Notifications { .. })
     }
 }
 

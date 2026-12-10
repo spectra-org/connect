@@ -3,5 +3,6 @@
 mod adapter;
 mod bus;
 mod files;
+mod manage;
 mod service;
 mod window;

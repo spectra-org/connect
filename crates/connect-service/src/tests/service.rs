@@ -28,6 +28,7 @@ pub(super) async fn start(bus: &PrivateBus) -> Running {
         config: Some(Config::default()),
         contacts: Some(dir.path().join("contacts")),
         seen: Some(dir.path().join("seen.json")),
+        memory: Some(dir.path().join("devices.json")),
     };
     let task = std::thread::spawn(move || spectra_rt::block_on(serve(opts)));
     Running { dir, task }
@@ -313,6 +314,7 @@ async fn one_service_per_socket() {
         config: None,
         contacts: None,
         seen: None,
+        memory: None,
     };
     let second = std::thread::spawn(move || spectra_rt::block_on(serve(opts)));
     spectra_rt::time::sleep(Duration::from_millis(2500)).await;

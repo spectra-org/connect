@@ -2,7 +2,7 @@
 //! that device can do it now, then kdeconnectd. A host never gets SMS.
 
 use spectra_connect_core::model::{Device, Message, Pairing};
-use spectra_connect_core::protocol::{ClientMsg, Role, ServerMsg};
+use spectra_connect_core::protocol::{ClientMsg, PAGES, Role, ServerMsg};
 
 use super::{Event, Hub, contacts, follow};
 
@@ -29,7 +29,7 @@ fn device(hub: &Hub, query: &str) -> Result<Device, String> {
     if !state.available {
         return Err("kdeconnectd is not running (KDE Connect: services.kdeconnect)".into());
     }
-    state.find(query, cfg.default_device()).cloned()
+    state.find(query, &cfg.devices).cloned()
 }
 
 /// Why `d` cannot use `what` (its plugin `plugin`) now.
@@ -51,8 +51,13 @@ fn bus(r: zbus::Result<()>) -> Result<Option<ServerMsg>, String> {
 }
 
 async fn answer(hub: &Hub, role: Role, m: ClientMsg) -> Result<Option<ServerMsg>, String> {
-    if m.is_sms() && !role.sees_sms() {
-        return Err("SMS are not for a host".into());
+    if m.is_private() && !role.sees_sms() {
+        let what = if m.is_sms() {
+            "SMS are"
+        } else {
+            "notifications are"
+        };
+        return Err(format!("{what} not for a host"));
     }
     let k = &hub.kdc;
     match m {
@@ -235,11 +240,66 @@ async fn answer(hub: &Hub, role: Role, m: ClientMsg) -> Result<Option<ServerMsg>
             follow::refresh(hub).await;
             Ok(None)
         }
-        ClientMsg::Show { device: q, .. } => {
+        ClientMsg::Show {
+            device: q, page, ..
+        } => {
             let d = device(hub, &q)?;
-            *hub.window.lock().unwrap() = d.id.clone();
-            let _ = hub.events.send(Event::Show { device: d.id });
+            let page = page.trim().to_lowercase();
+            if !page.is_empty() && !PAGES.contains(&page.as_str()) {
+                return Err(format!("no page {page:?} ({})", PAGES.join(", ")));
+            }
+            *hub.window.lock().unwrap() = (d.id.clone(), page.clone());
+            let _ = hub.events.send(Event::Show { device: d.id, page });
             Ok(None)
+        }
+        ClientMsg::Plugins { seq, device: q } => {
+            let d = device(hub, &q)?;
+            if !d.paired {
+                return Err(format!("{} is not paired", d.name));
+            }
+            let plugins = k
+                .plugin_states(&d.id, &d.supported)
+                .await
+                .map_err(|e| format!("kdeconnectd: {e}"))?;
+            Ok(Some(ServerMsg::Plugins {
+                seq,
+                device: d.id,
+                plugins,
+            }))
+        }
+        ClientMsg::SetPlugin {
+            device: q,
+            plugin,
+            enabled,
+            ..
+        } => {
+            let d = device(hub, &q)?;
+            if !d.paired {
+                return Err(format!("{} is not paired", d.name));
+            }
+            if !d.supported.contains(&plugin) {
+                return Err(format!("{} has no plugin {plugin:?}", d.name));
+            }
+            bus(k.set_plugin(&d.id, &plugin, enabled).await)
+        }
+        ClientMsg::Refresh { .. } => {
+            if !hub.state.borrow().available {
+                return Err("kdeconnectd is not running (KDE Connect: services.kdeconnect)".into());
+            }
+            bus(k.force_on_network_change().await)
+        }
+        ClientMsg::Notifications { seq, device: q } => {
+            let d = device(hub, &q)?;
+            able(&d, d.can.notifications, "notifications")?;
+            let notifications = k
+                .notifications(&d.id)
+                .await
+                .map_err(|e| format!("kdeconnectd: {e}"))?;
+            Ok(Some(ServerMsg::Notifications {
+                seq,
+                device: d.id,
+                notifications,
+            }))
         }
         ClientMsg::SendSms {
             device: q,

@@ -50,6 +50,8 @@ impl Kdc {
         } else {
             prop(&p, "verificationKey").unwrap_or_default()
         };
+        let mut supported: Vec<String> = prop(&p, "supportedPlugins").unwrap_or_default();
+        supported.sort();
         let mut d = Device {
             id: id.to_owned(),
             name: prop(&p, "name").unwrap_or_default(),
@@ -58,6 +60,8 @@ impl Kdc {
             paired: prop(&p, "isPaired").unwrap_or(false),
             pairing,
             key,
+            has: Can::of(&supported),
+            supported,
             can: Can {
                 ping: has(plugin::PING),
                 ring: has(plugin::FIND),
@@ -65,6 +69,7 @@ impl Kdc {
                 sms: has(plugin::SMS),
                 commands: has(plugin::COMMANDS),
                 browse: has(plugin::SFTP),
+                notifications: has(plugin::NOTIFICATIONS),
             },
             ..Default::default()
         };
