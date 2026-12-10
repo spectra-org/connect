@@ -5,14 +5,14 @@ import "../../../../modules/connect"
 import "../.."
 import ".."
 
-// The messages window: AppWindow titled "Spectra Messages" (class
-// spectra-connect, the app's own app id), PS1 inside. Esc that nothing in it
-// took closes it.
+// The Connect window (CW1, decision 175): AppWindow titled "Connect" (class
+// spectra-connect, the app's own app id), ConnectView inside. Esc that
+// nothing in it took closes it.
 //   screen: the screen it opens on (sizes it)
 AppWindow {
     id: win
 
-    title: "Spectra Messages"
+    title: "Connect"
     mode: ConnectApp.windowMode
     memory: Paths.stateDir + "/connect/window.json"
     preferred: Qt.size(Math.round(Math.min(ConnectLook.floatSize.width, (screen?.width ?? ConnectLook.floatSize.width) * ConnectLook.floatShare)), Math.round(Math.min(ConnectLook.floatSize.height, (screen?.height ?? ConnectLook.floatSize.height) * ConnectLook.floatShare)))
@@ -22,7 +22,7 @@ AppWindow {
     Binding {
         target: Messages
         property: "looking"
-        value: win.visible && (win.hypr?.focused ?? false)
+        value: win.visible && (win.hypr?.focused ?? false) && Devices.shownPage === "messages" && !Devices.adding
     }
 
     Connections {
@@ -38,7 +38,7 @@ AppWindow {
         }
     }
 
-    MessagesView {
+    ConnectView {
         anchors.fill: parent
         focus: true
     }

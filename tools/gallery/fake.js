@@ -99,3 +99,169 @@ const device = {
     },
     unread: 2
 };
+
+// More devices for the Connect window's pages (CW1, decision 175).
+const tablet = {
+    id: "fake_tab",
+    name: "Galaxy Tab",
+    kind: "tablet",
+    reachable: true,
+    paired: true,
+    pairing: "none",
+    battery: {
+        charge: 14,
+        charging: false
+    },
+    can: {
+        ping: true,
+        ring: true,
+        share: true,
+        commands: true,
+        browse: true,
+        notifications: true
+    },
+    commands: [
+        {
+            key: "k1",
+            name: "Silence tablet",
+            command: "silence"
+        }
+    ],
+    storage: {
+        mounted: false,
+        mount_point: "/run/user/1000/fake_tab",
+        dirs: [
+            {
+                path: "/run/user/1000/fake_tab/primary",
+                name: "Internal storage"
+            }
+        ]
+    }
+};
+
+const laptop = {
+    id: "fake_work",
+    name: "Work laptop",
+    kind: "laptop",
+    reachable: true,
+    paired: true,
+    pairing: "none",
+    key: "7C1D04AB",
+    battery: {
+        charge: 58,
+        charging: true
+    },
+    can: {
+        ping: true,
+        ring: true,
+        share: true,
+        commands: true,
+        notifications: true
+    },
+    commands: [
+        {
+            key: "l1",
+            name: "Lock screen",
+            command: "loginctl lock-session"
+        },
+        {
+            key: "l2",
+            name: "Suspend",
+            command: "systemctl suspend"
+        }
+    ]
+};
+
+const tv = {
+    id: "fake_tv",
+    name: "Living room TV",
+    kind: "tv",
+    reachable: false,
+    paired: true,
+    pairing: "none",
+    seen: now - day,
+    has: {
+        ping: true,
+        share: true
+    }
+};
+
+const stranger = {
+    id: "fake_new",
+    name: "Galaxy Tab S9",
+    kind: "tablet",
+    reachable: true,
+    paired: false,
+    pairing: "none"
+};
+
+// The phone with everything it offers when in reach (`has`) and its storage.
+function phone(extra) {
+    return Object.assign({}, device, {
+        network: {
+            kind: "5G",
+            strength: 4
+        },
+        key: "4F2A91C7",
+        commands: [
+            {
+                key: "p1",
+                name: "Silence phone",
+                command: "silence"
+            },
+            {
+                key: "p2",
+                name: "Start hotspot",
+                command: "hotspot"
+            }
+        ],
+        storage: {
+            mounted: true,
+            mount_point: "/run/user/1000/fake_pixel",
+            dirs: [
+                {
+                    path: "/run/user/1000/fake_pixel/primary",
+                    name: "Internal storage"
+                },
+                {
+                    path: "/run/user/1000/fake_pixel/sdcard",
+                    name: "SD card"
+                }
+            ]
+        },
+        can: Object.assign({}, device.can, {
+            notifications: true
+        })
+    }, extra ?? {});
+}
+
+function devices() {
+    return [phone(), tablet, laptop, tv, stranger];
+}
+
+// The plugins Settings lists for the laptop (made up).
+const plugins = [["kdeconnect_battery", "Battery", true], ["kdeconnect_clipboard", "Clipboard", true], ["kdeconnect_notifications", "Notifications", true], ["kdeconnect_share", "Share", true], ["kdeconnect_ping", "Ping", true], ["kdeconnect_findmyphone", "Find my phone", true], ["kdeconnect_remotecommands", "Run commands", true], ["kdeconnect_mpriscontrol", "Media control", false], ["kdeconnect_mousepad", "Remote input", false]].map(p => ({
+            id: p[0],
+            name: p[1],
+            enabled: p[2],
+            loaded: p[2]
+        }));
+
+const notifications = [
+    {
+        id: "n1",
+        app: "Chat",
+        title: "Mara Lindqvist",
+        text: "Are we still on for Friday? I can bring the board game if you want",
+        replyable: true,
+        dismissable: true
+    },
+    {
+        id: "n2",
+        app: "Calendar",
+        title: "Dentist",
+        text: "In 30 minutes · Hauptstraße 12",
+        replyable: false,
+        dismissable: true
+    }
+];

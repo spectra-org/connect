@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Renders the messages window's gallery pages to PNGs, off-screen, with fake
-# data only (no service, no kdeconnectd): PS1 and its states, to compare with
-# the mockup Phone.dc.html, PS1 (decision 170, in the shell repo).
+# Renders the Connect window's gallery pages to PNGs, off-screen, with fake
+# data only (no service, no kdeconnectd), to compare with the shell repo's
+# mockups: Connect.dc.html (CW1, decision 175) and Phone.dc.html (PS1, 170).
 #   tools/gallery/render.sh <outdir> [filled|outlined|flat|all] [Page,Page]
-# Pages: MessagesWindow, MessagesNarrow, MessagesNew, MessagesEmpty.
+# Pages: Connect{Overview,Away,Files,Commands,Notifications,Settings,Pair,
+# Pairing,Add,Request,Slim,None}, Messages{Window,Narrow,New,Failed,Empty}.
 # Isolated as the shell's gallery: a private
 # Xvfb (-nolisten unix, tools/lib/xvfb.sh), temporary XDG dirs, no D-Bus, no
 # service (SPECTRA_SOCKET points nowhere). GALLERY_SCALE=2 renders at that

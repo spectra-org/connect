@@ -24,7 +24,7 @@ Scope {
 
     LazyLoader {
         active: root.mine && root.made
-        MessagesWindow {
+        ConnectWindow {
             open: root.open
             screen: Quickshell.screens.find(s => s.name === root.lastOn) ?? Quickshell.screens[0]
         }

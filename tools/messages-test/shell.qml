@@ -134,11 +134,61 @@ ShellRoot {
         Messages.search = "new";
         eq("search", Messages.list.map(c => c.thread), [1]);
         Messages.search = "";
-        Messages.take({
+        // Devices: the window's devices and pages (CW1, 175).
+        const dev = (id, extra) => Object.assign({
+                id: id,
+                name: id.toUpperCase(),
+                kind: "phone",
+                reachable: true,
+                paired: true,
+                pairing: "none",
+                can: {
+                    sms: true
+                }
+            }, extra ?? {});
+        ConnectLink.state = {
+            available: true,
+            devices: [dev("p1"), dev("t1", {
+                    kind: "tablet",
+                    can: {}
+                }), dev("a1", {
+                    reachable: false,
+                    can: {},
+                    has: {
+                        sms: true
+                    }
+                }), dev("s1", {
+                    paired: false
+                })]
+        };
+        Devices.selected = "";
+        eq("first paired in reach", Devices.device.id, "p1");
+        eq("sidebar order", Devices.listed.map(d => d.id), ["p1", "t1", "a1", "s1"]);
+        Devices.move(1);
+        eq("j", Devices.device.id, "t1");
+        eq("no Messages without SMS", Devices.tabs.map(t => t[0]), ["overview", "files", "commands", "notifications", "settings"]);
+        eq("Messages has no device", Messages.device, "");
+        Devices.tab(5);
+        eq("5: Settings", Devices.shownPage, "settings");
+        Devices.move(1);
+        eq("away: Messages from has", Devices.tabs.length, 6);
+        Devices.take({
             type: "show",
-            device: "p2"
+            device: "p1",
+            page: "messages"
         });
-        eq("show of an unknown device keeps p1", Messages.device, "p1");
+        eq("show with a page", [Devices.device.id, Devices.shownPage, Messages.device], ["p1", "messages", "p1"]);
+        Devices.move(9);
+        eq("k/j stop at the end", Devices.device.id, "s1");
+        eq("a stranger has no tabs", Devices.tabs.length, 0);
+        Devices.pair("s1");
+        eq("pairing", [Devices.pairing, Devices.pairingLeft], ["s1", 30]);
+        const st = JSON.parse(JSON.stringify(ConnectLink.state));
+        st.devices[3].paired = true;
+        ConnectLink.state = st;
+        eq("paired: opens on Overview", [Devices.pairing, Devices.device.id, Devices.shownPage], ["", "s1", "overview"]);
+        Devices.addNew();
+        eq("Pair a new device", [Devices.adding, Devices.device], [true, null]);
 
         console.log(fails === 0 ? "MESSAGES OK " + n : "MESSAGES " + fails + " of " + n + " failed");
         Qt.quit();

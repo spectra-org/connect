@@ -1,5 +1,5 @@
 //@ pragma UseQApplication
-// The messages window: `qs -p shell/connect-app.qml` (`spectra-connect messages`).
+// The Connect window: `qs -p shell/connect-app.qml` (`spectra-connect app open`).
 // Its own Quickshell process: a shell restart or crash never closes it, and
 // it needs no Spectra: it talks to the connect service and starts it when none
 // answers. The shared kit comes from the QML kit (spectra-org/kit/qml)

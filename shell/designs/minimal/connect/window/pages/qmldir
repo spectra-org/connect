@@ -1,0 +1,6 @@
+OverviewPage OverviewPage.qml
+FilesPage FilesPage.qml
+CommandsPage CommandsPage.qml
+NotificationsPage NotificationsPage.qml
+SettingsPage SettingsPage.qml
+PairPage PairPage.qml

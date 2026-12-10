@@ -1,3 +1,4 @@
 singleton ConnectLink ConnectLink.qml
 singleton Messages Messages.qml
 singleton ConnectApp ConnectApp.qml
+singleton Devices Devices.qml

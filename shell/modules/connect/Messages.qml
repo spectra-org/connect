@@ -8,8 +8,7 @@ import "sms.js" as Sms
 // names from the phone's contacts, unread ones and messages being sent.
 // Fed by ConnectLink (role app); the gallery sets the properties itself
 // (ConnectLink.live false). Data only.
-//   device, deviceInfo: the device shown (`show`, else the one paired phone
-//     with SMS in reach, else the first paired one)
+//   device, deviceInfo: the device the window shows (Devices), when it has SMS
 //   list: the conversations shown ({thread, newest, title, unread}, newest
 //     first, filtered by `search`); cursor: the selected index in it
 //   selected: the open conversation's thread (-1: none); composing: a new
@@ -19,15 +18,12 @@ import "sms.js" as Sms
 Singleton {
     id: root
 
-    property string shown: ""
+    // The device the window shows (Devices).
+    readonly property string shown: Devices.device?.id ?? ""
     readonly property var devices: ConnectLink.state?.devices ?? []
     readonly property var deviceInfo: {
-        const ds = devices;
-        const named = ds.find(d => d.id === shown);
-        if (named)
-            return named;
-        const sms = ds.filter(d => d.paired && d.can?.sms);
-        return sms.find(d => d.reachable) ?? sms[0] ?? ds.find(d => d.paired) ?? null;
+        const d = devices.find(d => d.id === shown);
+        return d && (d.can?.sms || d.has?.sms) ? d : null;
     }
     readonly property string device: deviceInfo?.id ?? ""
     readonly property bool available: ConnectLink.state?.available ?? false
@@ -201,12 +197,9 @@ Singleton {
     }
 
     function take(m: var): void {
-        if (m.device !== undefined && m.device !== device && m.type !== "show")
+        if (m.device !== undefined && m.device !== device)
             return;
         switch (m.type) {
-        case "show":
-            shown = m.device;
-            break;
         case "conversations":
             {
                 let list = [];

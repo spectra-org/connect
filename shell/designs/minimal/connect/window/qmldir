@@ -1,4 +1,15 @@
-MessagesWindow MessagesWindow.qml
+ConnectWindow ConnectWindow.qml
+ConnectView ConnectView.qml
+DevicePage DevicePage.qml
+DeviceSidebar DeviceSidebar.qml
+SidebarRow SidebarRow.qml
+DeviceGlyph DeviceGlyph.qml
+DeviceHeader DeviceHeader.qml
+DeviceTabs DeviceTabs.qml
+RequestBanner RequestBanner.qml
+WindowStatus WindowStatus.qml
+RoundAction RoundAction.qml
+PageCard PageCard.qml
 MessagesView MessagesView.qml
 ConversationList ConversationList.qml
 ConversationRow ConversationRow.qml

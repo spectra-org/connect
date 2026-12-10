@@ -5,7 +5,7 @@ import Quickshell.Io
 import QtQuick
 import "../windows"
 
-// The messages window: its own Quickshell process like files and music
+// The Connect window: its own Quickshell process like files and music
 // (`qs -p shell/connect-app.qml`, AppLink); AppWindowState does
 // open/close/toggle. In the shell: the global spectra:messages and
 // `qs ipc call messages toggle|open|close`. In the app: IPC target
@@ -16,7 +16,7 @@ AppWindowState {
 
     name: "connect"
     shortcut: "messages"
-    description: "Toggle the phone's messages window"
+    description: "Toggle the Connect window"
 
     IpcHandler {
         target: root.ipcTarget
