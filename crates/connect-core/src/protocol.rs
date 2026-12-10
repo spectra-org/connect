@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::model::{ConnectState, Contact, Message, Notification, PluginState};
 
 /// Bumped on any change a peer of another version could misread.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 1;
 
 /// The window's pages (`show`'s `page`), in its tab order.
 pub const PAGES: [&str; 6] = [
