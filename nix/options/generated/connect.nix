@@ -4,12 +4,23 @@
 { lib, o }:
 let
   t = lib.types;
+  d.Away = t.enum [ "show" "hide" ];
+  d.Bar = t.submodule { options = {
+    look = o.opt { type = d.BarLook; description = "`devices`: a devices glyph with the count in reach under it (CE2);\n`main`: the first device's glyph with a count badge (CE1)."; rust = "devices"; };
+  }; };
+  d.BarLook = t.enum [ "devices" "main" ];
+  d.Menu = t.submodule { options = {
+    away = o.opt { type = d.Away; description = "Paired devices out of reach: `show` (dimmed, at the end) or `hide`.\nThe window always lists them."; rust = "show"; };
+    max_rows = o.opt { type = (t.ints.between 1 20); description = "Device rows at most; past it the last row is \"n more in Connect\"."; rust = 6; };
+  }; };
   d.Sms = t.submodule { options = {
     messages = o.opt { type = (t.ints.between 1 500); description = "How many messages of a conversation are asked of the phone at once\n(more come when you scroll back)."; rust = 30; };
   }; };
 in
 {
-  device = o.opt { type = t.str; description = "The device a command goes to when none is named: its name or id.\nEmpty: the one paired device in reach."; rust = ""; };
+  bar = o.opt { type = d.Bar; description = "`[bar]`: Spectra's connect bar entry."; rust = { look = "devices"; }; };
+  devices = o.opt { type = (t.listOf t.str); description = "The order of the paired devices in Spectra's menu, the window and the\nlock: names (any case) or ids, `\"*\"` the rest by name; a paired device\nnone of them names is left out. A command without a device goes to the\nfirst one in reach in this order."; rust = [ "*" ]; };
   enable = o.opt { type = t.bool; description = "Use the connect app (on where it is installed unless set)."; rust = true; };
+  menu = o.opt { type = d.Menu; description = "`[menu]`: Spectra's connect menu (the bar entry's popout)."; rust = { away = "show"; max_rows = 6; }; };
   sms = o.opt { type = d.Sms; description = "`[sms]`: the conversations."; rust = { messages = 30; }; };
 }
