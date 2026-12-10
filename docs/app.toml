@@ -1,11 +1,11 @@
-# The docs site's Apps page of the phone app (147): how it runs and what it
+# The docs site's Apps page of the connect app (147): how it runs and what it
 # supports. Facts from the code; keep it short.
-module = "spectra-phone"
+module = "spectra-connect"
 alone = "The service and the CLI"
 shell_adds = "Nothing yet"
 
 standalone = [
-  "`spectra-phone status`: each device, in reach or not, paired, battery and charging, the cellular network.",
+  "`spectra-connect status`: each device, in reach or not, paired, battery and charging, the cellular network.",
   "Ping it, make it ring (find my phone), send files and links (`send`), text to its clipboard (`text`), run its commands (`run`).",
   "Pair, accept or reject a pairing request, unpair.",
   "SMS: conversations, a conversation's messages, send to a conversation or new numbers (`sms list|read|send`).",

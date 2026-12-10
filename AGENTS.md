@@ -2,13 +2,13 @@
 The brief for this repo; the project-wide rules follow at the end. Tier: experimental.
 
 ## Rules
-- Its own optional app, built like [files](https://github.com/spectra-org/files) and [music](https://github.com/spectra-org/music) (shell decision 170): `crates/phone-core` (`spectra-phone-core`: model, config, protocol, paths, launch; no runtime, no D-Bus), `crates/phone-service` (`spectra-phone`: the kdeconnectd adapter, the service `serve`, the CLI), `nix/`. Spectra reaches it only through `spectra-phone-core` and (later) the QML packages.
+- Its own optional app, built like [files](https://github.com/spectra-org/files) and [music](https://github.com/spectra-org/music) (shell decision 170): `crates/connect-core` (`spectra-connect-core`: model, config, protocol, paths, launch; no runtime, no D-Bus), `crates/connect-service` (`spectra-connect`: the kdeconnectd adapter, the service `serve`, the CLI), `nix/`. Spectra reaches it only through `spectra-connect-core` and (later) the QML packages.
 - Kit only: Rust `spectra-rt`, `spectra-servicekit`. KDE Connect itself is never vendored or reimplemented: the phone keeps the official app, pairing and TLS stay in kdeconnectd.
-- **kdeconnectd's D-Bus interface is not a stable API.** The names and signatures in `crates/phone-service/src/kdeconnect/` were read from KDE Connect 26.08.3's source (core/daemon.h, core/device.h, the plugins' headers, plugins/sms/conversationsdbusinterface.h, models/conversationmessage.h); `src/fake/` copies them. After a KDE Connect update: diff those headers, change the adapter and the fake together. Method names are Qt's (camelCase); properties are read with `GetAll` and never cached (Qt sends no PropertiesChanged).
+- **kdeconnectd's D-Bus interface is not a stable API.** The names and signatures in `crates/connect-service/src/kdeconnect/` were read from KDE Connect 26.08.3's source (core/daemon.h, core/device.h, the plugins' headers, plugins/sms/conversationsdbusinterface.h, models/conversationmessage.h); `src/fake/` copies them. After a KDE Connect update: diff those headers, change the adapter and the fake together. Method names are Qt's (camelCase); properties are read with `GetAll` and never cached (Qt sends no PropertiesChanged).
 - **Never talk to the user's kdeconnectd, not even to read:** it runs on their session bus. Tests use the fake on a private bus (`src/tests/bus.rs`: a dbus-daemon without service dirs); live checks run inside `tools/sandbox` (its private bus) with the fake, never with `DBUS_SESSION_BUS_ADDRESS` unset or the real one. Never ping, ring, share to, pair with or send an SMS to a real phone from a check.
 - **Never start kdeconnectd by activation:** the adapter asks `NameHasOwner` before reading.
 - Privacy: SMS bodies, numbers and attachments go only to the `app` and `cli` roles; a `host` (Spectra's daemon) gets devices and their state and is refused every SMS command (`ClientMsg::is_sms`, tested in `tests/service.rs`). Never log a message's text or number.
-- Config types derive `schemars::JsonSchema`; `nix/options/generated/phone.nix` is written by the shell's generator ([`shell: tools/nix-options/gen`](https://github.com/spectra-org/shell/blob/master/tools/nix-options/gen)) once the shell knows `phone`; until then it is kept in step by hand with `crates/phone-core/src/config.rs`.
+- Config types derive `schemars::JsonSchema`; `nix/options/generated/connect.nix` is written by the shell's generator ([`shell: tools/nix-options/gen`](https://github.com/spectra-org/shell/blob/master/tools/nix-options/gen)) once the shell knows `phone`; until then it is kept in step by hand with `crates/connect-core/src/config.rs`.
 
 ## Gotchas
 - A device's plugin objects (`…/devices/<id>/battery`, …) exist only while kdeconnectd has the plugin loaded (paired and in reach): read `loadedPlugins` first; a call to an absent one fails with UnknownObject.
@@ -19,7 +19,7 @@ The brief for this repo; the project-wide rules follow at the end. Tier: experim
 
 ## Live test
 1. `nix develop -c cargo test --workspace` (the adapter and the service against the fake kdeconnectd on a private bus).
-2. With a real phone only by the user: `spectra-phone status`, `ping -`, `ring -`, `send - <file>`, `sms list -` against their own kdeconnectd.
+2. With a real phone only by the user: `spectra-connect status`, `ping -`, `ring -`, `send - <file>`, `sms list -` against their own kdeconnectd.
 
 ## Project-wide rules
 How the project works (decisions, looks, tooling, releases): https://github.com/spectra-org/shell/blob/master/AGENTS.md. The safety rules apply in every Spectra repo and are repeated here:

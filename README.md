@@ -1,6 +1,6 @@
-# Spectra Phone
+# Spectra Connect
 
-Your phone on the desktop through [KDE Connect](https://kdeconnect.kde.org): its battery and network, ping and find my phone, files and links sent to it, its own commands, pairing and SMS. It is a client of the running `kdeconnectd` (over D-Bus), not a new KDE Connect: the phone keeps the official KDE Connect app, pairing and encryption stay in kdeconnectd. It works on its own or with the [Spectra shell](https://github.com/spectra-org/shell).
+Your phone or another device on the desktop through [KDE Connect](https://kdeconnect.kde.org): its battery and network, ping and find my phone, files and links sent to it, its own commands, pairing and SMS. It is a client of the running `kdeconnectd` (over D-Bus), not a new KDE Connect: the phone keeps the official KDE Connect app, pairing and encryption stay in kdeconnectd. It works on its own or with the [Spectra shell](https://github.com/spectra-org/shell).
 
 | What | Supported |
 | --- | --- |
@@ -13,24 +13,24 @@ Your phone on the desktop through [KDE Connect](https://kdeconnect.kde.org): its
 
 ```nix
 # flake.nix
-inputs.spectra-phone.url = "github:spectra-org/phone";
+inputs.spectra-connect.url = "github:spectra-org/connect";
 
 # NixOS: kdeconnectd and its ports
 programs.kdeconnect.enable = true;
 
 # home-manager
-imports = [ inputs.spectra-phone.homeManagerModules.default ];
-programs.spectra.phone.enable = true;
+imports = [ inputs.spectra-connect.homeManagerModules.default ];
+programs.spectra.connect.enable = true;
 ```
 
-Then `spectra-phone status`, `spectra-phone ping -`, `spectra-phone send - photo.jpg`.
+Then `spectra-connect status`, `spectra-connect ping -`, `spectra-connect send - photo.jpg`.
 
-Settings go under `programs.spectra.phone.settings` or in `~/.config/spectra/phone.toml` (`device`: the default device; `[sms] messages`). Everything it does, the CLI and how it works inside: `docs/details.md`; the socket protocol: `docs/protocol.md`.
+Settings go under `programs.spectra.connect.settings` or in `~/.config/spectra/connect.toml` (`device`: the default device; `[sms] messages`). Everything it does, the CLI and how it works inside: `docs/details.md`; the socket protocol: `docs/protocol.md`.
 
 ## How it works now
 
-- `spectra-phone serve` (the user unit `spectra-phone`) follows kdeconnectd on the session bus: every kdeconnectd signal reads the state again; SMS come as they arrive. It never starts kdeconnectd itself.
-- Clients talk to it over `$XDG_RUNTIME_DIR/spectra-phone.sock` (line JSON, `docs/protocol.md`). The CLI starts it when none runs. Spectra's daemon connects as a `host`: devices and their state, never an SMS.
+- `spectra-connect serve` (the user unit `spectra-connect`) follows kdeconnectd on the session bus: every kdeconnectd signal reads the state again; SMS come as they arrive. It never starts kdeconnectd itself.
+- Clients talk to it over `$XDG_RUNTIME_DIR/spectra-connect.sock` (line JSON, `docs/protocol.md`). The CLI starts it when none runs. Spectra's daemon connects as a `host`: devices and their state, never an SMS.
 - No window yet: the SMS window and the shell's bar entry wait on the looks (shell decision 170).
 
 ## Licence
