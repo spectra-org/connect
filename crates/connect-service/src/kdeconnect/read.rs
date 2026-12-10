@@ -45,7 +45,9 @@ impl Kdc {
         } else {
             Pairing::None
         };
-        let key = if pairing == Pairing::None {
+        let reachable: bool = prop(&p, "isReachable").unwrap_or(false);
+        let paired: bool = prop(&p, "isPaired").unwrap_or(false);
+        let key = if pairing == Pairing::None && !(paired && reachable) {
             String::new()
         } else {
             prop(&p, "verificationKey").unwrap_or_default()
@@ -56,8 +58,8 @@ impl Kdc {
             id: id.to_owned(),
             name: prop(&p, "name").unwrap_or_default(),
             kind: prop(&p, "type").unwrap_or_else(|| "unknown".into()),
-            reachable: prop(&p, "isReachable").unwrap_or(false),
-            paired: prop(&p, "isPaired").unwrap_or(false),
+            reachable,
+            paired,
             pairing,
             key,
             has: Can::of(&supported),
