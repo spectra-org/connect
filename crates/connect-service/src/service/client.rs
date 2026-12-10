@@ -8,9 +8,10 @@ use spectra_connect_core::protocol::{ClientMsg, Role, ServerMsg, share};
 use spectra_rt::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, NextLine};
 use spectra_rt::net::{UnixListener, UnixStream};
 use spectra_rt::sync::broadcast::error::RecvError;
+use spectra_rt::sync::mpsc;
 use spectra_servicekit::wire::line;
 
-use super::{Event, Hub, commands};
+use super::{Event, Hub, commands, pick};
 
 /// Accepts clients until the task is aborted.
 pub async fn accept(listener: UnixListener, hub: Arc<Hub>) {
@@ -32,6 +33,8 @@ async fn client(s: UnixStream, hub: Arc<Hub>) {
     let mut state = hub.state.subscribe();
     let mut events = hub.events.subscribe();
     let mut role = Role::default();
+    // Answers of commands that run on a task of their own (`send_pick`).
+    let (later_tx, mut later) = mpsc::unbounded_channel::<ServerMsg>();
     if send(&mut w, &hub.hello).await.is_err() {
         return;
     }
@@ -59,6 +62,14 @@ async fn client(s: UnixStream, hub: Arc<Hub>) {
                         hub.stop.notify_one();
                         Vec::new()
                     }
+                    Ok(ClientMsg::SendPick { seq, device, parent }) => {
+                        let (hub, tx) = (hub.clone(), later_tx.clone());
+                        // Dropped: it runs on, its answer comes through `later`.
+                        drop(spectra_rt::spawn(async move {
+                            let _ = tx.send(pick::run(hub, seq, device, parent).await);
+                        }));
+                        Vec::new()
+                    }
                     Ok(m) => commands::run(&hub, role, m).await,
                     Err(e) => {
                         eprintln!("connect: a client's line: {e}");
@@ -67,6 +78,7 @@ async fn client(s: UnixStream, hub: Arc<Hub>) {
                 },
                 _ => return,
             },
+            Some(m) = later.recv() => vec![m],
             c = state.changed() => match c {
                 Ok(()) => vec![ServerMsg::State { state: state.borrow_and_update().clone() }],
                 Err(_) => return,

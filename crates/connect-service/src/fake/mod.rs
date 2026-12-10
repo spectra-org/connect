@@ -4,6 +4,7 @@
 
 mod ifaces;
 mod notify;
+pub mod portal;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};

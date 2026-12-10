@@ -81,6 +81,18 @@ pub enum ClientMsg {
         device: String,
         url: String,
     },
+    /// Files picked in the desktop's file chooser (the XDG portal's
+    /// `FileChooser.OpenFile`, several at once), each sent as `share` sends
+    /// a file; answered with `sent` (0: cancelled) or a `done` with the
+    /// error. `parent`: the asking window's handle (`wayland:…`), or empty.
+    SendPick {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        parent: String,
+    },
     /// Text onto the phone's clipboard (KDE Connect's share of text).
     Text {
         #[serde(default)]
@@ -257,6 +269,13 @@ pub enum ServerMsg {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         error: String,
     },
+    /// The answer to `send_pick`: how many files went to kdeconnectd
+    /// (0: the picker was cancelled).
+    Sent {
+        seq: u64,
+        device: String,
+        count: u32,
+    },
     /// The answer to `conversations`: each one's newest message, newest
     /// first; `unread`: the conversations that count as unread; `synced`:
     /// when the phone last sent messages (ms; 0: not since the service started).
@@ -325,6 +344,7 @@ impl ClientMsg {
             ClientMsg::Ping { seq, .. }
             | ClientMsg::Ring { seq, .. }
             | ClientMsg::Share { seq, .. }
+            | ClientMsg::SendPick { seq, .. }
             | ClientMsg::Text { seq, .. }
             | ClientMsg::Run { seq, .. }
             | ClientMsg::Pair { seq, .. }

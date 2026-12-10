@@ -7,6 +7,7 @@ mod commands;
 mod contacts;
 mod follow;
 mod memory;
+mod pick;
 mod seen;
 mod sms_cache;
 

@@ -17,6 +17,7 @@ For contributors and for setups beyond the README: how it works now, the CLI, an
 - Contacts: the names come from the vCards KDE Connect's contacts plugin writes (`$XDG_DATA_HOME/kpeoplevcard/kdeconnect-<id>/`), read on each `contacts`.
 - Storage: `mount` calls the sftp plugin's `mountAndWait` (kdeconnectd runs sshfs under `$XDG_RUNTIME_DIR/<id>` and waits for it), then reads the state again; `getDirectories` names the phone's storages once mounted.
 - Actions (`ping`, `ring`, `share`, `text`, `run`, pairing, `mount`) are checked against the state first (paired, in reach, plugin loaded) for a clear error; then one D-Bus call each.
+- `send_pick` asks the session's file chooser portal (`org.freedesktop.portal.FileChooser.OpenFile`, `multiple`, title "Send to <device>", the Request/`Response` flow; whichever backend the portal config names, e.g. Spectra Files') on the bus kdeconnectd is on, on a task of its own so the client's other commands and states go on while the chooser is open; then `shareUrl` for each picked `file://` URI. Cancel sends nothing (`sent` with `count` 0).
 - The window: `spectra-connect app open [device] [--page <page>]` (and `messages [device]`, the Messages page) tells the service the device and page (`show`, kept for windows that connect later), then asks a running window over Quickshell IPC (`connectapp`) or starts one detached (the kit's qsapp; log `connect/app.log`). In the shell the same window opens through the global `spectra:messages` (ConnectApp, the kit's AppWindowState). Closing hides it; `spectra-connect app quit` ends it.
 - Several devices: the state lists the paired ones in the `devices` order first (names or ids, `"*"` the rest by name), and a command without a device goes to the first one in reach in it. What an away device offers (`supportedPlugins`), when it was last in reach and its last charge are kept in `connect/devices.json` (kdeconnectd forgets them while it is away).
 - Plugin switches go to kdeconnectd's per-device plugin config (`setPluginEnabled`, it reloads the device's plugins); there is no per-device name (a device names itself) and which apps forward notifications is set on the device.
@@ -24,7 +25,7 @@ For contributors and for setups beyond the README: how it works now, the CLI, an
 
 ## CLI
 
-`spectra-connect help` lists it: `status [--json]`, `watch`, `ping`, `ring`, `send <device> <file|url>...`, `text`, `run`, `pair` (prints the key, waits up to 30 s for the other side), `unpair`, `accept`, `reject`, `sms list|read|send`, `mount`, `unmount`, `plugins`, `plugin <device> <id> on|off`, `notifications`, `refresh`, `messages [device]`, `app [open|toggle|close|quit] [device] [--page <page>]`, `quit`. A device is a name, an id or the start of either; `-` is the default.
+`spectra-connect help` lists it: `status [--json]`, `watch`, `ping`, `ring`, `send <device> [file|url]...` (none named: the file chooser through the portal, several files at once; prints how many were sent), `text`, `run`, `pair` (prints the key, waits up to 30 s for the other side), `unpair`, `accept`, `reject`, `sms list|read|send`, `mount`, `unmount`, `plugins`, `plugin <device> <id> on|off`, `notifications`, `refresh`, `messages [device]`, `app [open|toggle|close|quit] [device] [--page <page>]`, `quit`. A device is a name, an id or the start of either; `-` is the default.
 
 ## Not yet
 

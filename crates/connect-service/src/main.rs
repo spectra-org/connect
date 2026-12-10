@@ -8,12 +8,12 @@ spectra-connect: your phones, tablets and computers on the desktop, through KDE 
   watch                            the state and messages as they change (JSON lines)
   ping <device> [message]          a notification on the phone
   ring <device>                    find my phone: it rings
-  send <device> <file|url>...      files and links to the phone
+  send <device> [file|url]...      files and links to the phone; none named: pick
+                                   files in the file chooser (the XDG portal)
   text <device> <text>             text onto the phone's clipboard
   run <device> [command]           the phone's commands; one by name
   pair <device>                    ask to pair: the key, then up to 30 s for the other side
   unpair <device>                  forget the pairing
-|unpair <device>             ask to pair; forget the pairing
   accept|reject <device>           answer the phone's pairing request
   sms list <device>                conversations, newest first
   sms read <device> <conv> [n]     a conversation's newest messages
@@ -27,7 +27,6 @@ spectra-connect: your phones, tablets and computers on the desktop, through KDE 
   app [open|toggle|close|quit] [device] [--page <page>]
                                    the window; pages: overview, messages, files,
                                    commands, notifications, settings
-|toggle|close|quit]     the messages window
   quit                             stop the service
 
 <device> is a name, an id or the start of either; `-` is the default

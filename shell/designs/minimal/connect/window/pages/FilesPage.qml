@@ -10,8 +10,8 @@ import "../.."
 import ".."
 
 // Files: its storage roots open in Files ("Browse in Files": kdeconnectd
-// mounts it, Files lists it under Places), and Send file (Files' "Send
-// to"). No second file browser here.
+// mounts it, Files lists it under Places), and Send file (the desktop's
+// file chooser through the portal). No second file browser here.
 //   device
 Column {
     id: root
@@ -79,7 +79,7 @@ Column {
             role: "bodySmall"
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
-            text: "Pick files in Files, then \"Send to " + (root.device?.name ?? "") + "\" in its menu."
+            text: "Pick files to send to " + (root.device?.name ?? "") + ", or \"Send to\" in Files' menu."
         }
         Button {
             text: "Send file…"

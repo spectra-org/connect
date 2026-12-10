@@ -93,8 +93,14 @@ Singleton {
             page = id;
             break;
         case "share":
-            // Files' "Send to <device>" sends the selection.
-            Quickshell.execDetached(["spectra-files", "app", "open"]);
+            // The desktop's file chooser (the XDG portal); the service sends
+            // what is picked.
+            error = "";
+            send({
+                type: "send_pick",
+                seq: nextSeq(),
+                device: device?.id ?? ""
+            });
             break;
         case "browse":
             mountSeq = nextSeq();

@@ -4,6 +4,7 @@
 pub mod app;
 mod manage;
 mod print;
+mod send;
 mod window;
 
 use manage::{notifications, pair, plugins};
@@ -16,7 +17,7 @@ use std::time::Duration;
 use anyhow::{Context, bail};
 use spectra_connect_core::model::{ConnectState, Message};
 use spectra_connect_core::paths::{self, env};
-use spectra_connect_core::protocol::{ClientMsg, Role, ServerMsg, share};
+use spectra_connect_core::protocol::{ClientMsg, Role, ServerMsg};
 use spectra_connect_core::{config, launch};
 use spectra_servicekit::link::{Link, connect_or_start};
 
@@ -112,26 +113,7 @@ pub async fn run(cmd: &str, args: &[String]) -> anyhow::Result<()> {
             seq: 1,
             device: d(),
         },
-        "send" => {
-            let cwd = std::env::current_dir()?;
-            let what = args.get(1..).unwrap_or_default();
-            if what.is_empty() {
-                bail!("send <device> <file|url>...");
-            }
-            for a in what {
-                let url = share::target(a, &cwd).map_err(anyhow::Error::msg)?;
-                command(
-                    &mut link,
-                    ClientMsg::Share {
-                        seq: 1,
-                        device: d(),
-                        url,
-                    },
-                )
-                .await?;
-            }
-            return Ok(());
-        }
+        "send" => return send::send(&mut link, args).await,
         "text" => ClientMsg::Text {
             seq: 1,
             device: d(),

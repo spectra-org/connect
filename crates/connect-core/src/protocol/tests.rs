@@ -77,6 +77,26 @@ fn the_window_and_files_messages() {
     assert!(m.is_sms());
     let m: ClientMsg = serde_json::from_str(r#"{"type":"show","device":"Pixel"}"#).unwrap();
     assert!(!m.is_sms());
+    let m: ClientMsg =
+        serde_json::from_str(r#"{"type":"send_pick","seq":5,"device":"p1"}"#).unwrap();
+    assert_eq!(
+        m,
+        ClientMsg::SendPick {
+            seq: 5,
+            device: "p1".into(),
+            parent: String::new()
+        }
+    );
+    assert!(!m.is_private(), "a host may send files");
+    let s = ServerMsg::Sent {
+        seq: 5,
+        device: "p1".into(),
+        count: 2,
+    };
+    assert_eq!(
+        serde_json::to_string(&s).unwrap(),
+        r#"{"type":"sent","seq":5,"device":"p1","count":2}"#
+    );
     let r = ServerMsg::Received {
         device: "p1".into(),
         url: "file:///home/me/Downloads/a.jpg".into(),

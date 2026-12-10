@@ -23,7 +23,7 @@ fn done(seq: u64, error: &str) -> ServerMsg {
 }
 
 /// The device a command names, as the state has it now.
-fn device(hub: &Hub, query: &str) -> Result<Device, String> {
+pub(super) fn device(hub: &Hub, query: &str) -> Result<Device, String> {
     let cfg = hub.config();
     let state = hub.state.borrow();
     if !state.available {
@@ -33,7 +33,7 @@ fn device(hub: &Hub, query: &str) -> Result<Device, String> {
 }
 
 /// Why `d` cannot use `what` (its plugin `plugin`) now.
-fn able(d: &Device, ok: bool, what: &str) -> Result<(), String> {
+pub(super) fn able(d: &Device, ok: bool, what: &str) -> Result<(), String> {
     if ok {
         return Ok(());
     }
@@ -79,6 +79,8 @@ async fn answer(hub: &Hub, role: Role, m: ClientMsg) -> Result<Option<ServerMsg>
             able(&d, d.can.share, "share")?;
             bus(k.share_url(&d.id, &url).await)
         }
+        // `client` runs it on a task of its own (`pick`).
+        ClientMsg::SendPick { .. } => Err("send_pick runs on its own task".into()),
         ClientMsg::Text {
             device: q, text, ..
         } => {
