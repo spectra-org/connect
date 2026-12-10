@@ -1,4 +1,4 @@
-# spectra-connect: the connect service, its CLI and the messages window; usable
+# spectra-connect: the connect service, its CLI and the Connect window; usable
 # without Spectra. It talks to kdeconnectd, which comes from the system
 # (services.kdeconnect or programs.kdeconnect), not from this package.
 {
@@ -27,11 +27,11 @@ stdenvNoCC.mkDerivation {
     desktopItems = [
         (makeDesktopItem {
             name = "spectra-connect";
-            desktopName = "Spectra Messages";
-            genericName = "SMS";
-            comment = "Your phone's text messages, through KDE Connect";
-            exec = "spectra-connect messages";
-            icon = "smartphone";
+            desktopName = "Spectra Connect";
+            genericName = "KDE Connect";
+            comment = "Your phones, tablets and computers through KDE Connect: messages, files, pairing";
+            exec = "spectra-connect app open";
+            icon = "devices";
             categories = ["Network" "Chat"];
             startupWMClass = "spectra-connect"; # the app's app id
         })
@@ -57,7 +57,7 @@ stdenvNoCC.mkDerivation {
     passthru = {inherit spectra-workspace;};
 
     meta = {
-        description = "Spectra Connect: your phone or another device on the desktop through KDE Connect, with a messages window (works with or without the Spectra shell)";
+        description = "Spectra Connect: your phone or another device on the desktop through KDE Connect, with the Connect window (works with or without the Spectra shell)";
         license = lib.licenses.gpl3Only;
         mainProgram = "spectra-connect";
     };

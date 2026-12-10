@@ -1,7 +1,7 @@
 # The unit's facts (126): what it is, its tier, its decisions and its live test.
 kind = "app"
 tier = "experimental"
-what = "Your phone or another device on the desktop through KDE Connect: devices, battery, network, ping, find my phone, sharing, the phone's commands, pairing, a messages window (SMS) and its storage for Files, as a service, CLI and window over kdeconnectd's D-Bus interface."
+what = "Your phones, tablets and computers on the desktop through KDE Connect: devices, battery, network, ping, find my phone, sharing, the phone's commands, pairing, several devices at once, the Connect window (devices, their pages, Messages for SMS, plugin settings, pairing) and its storage for Files, as a service, CLI and window over kdeconnectd's D-Bus interface."
 decisions = [170]
 options = ["programs.spectra.connect"]
 config = "connect.toml or config.toml [connect]"

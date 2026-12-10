@@ -4,8 +4,8 @@ For contributors and for setups beyond the README: how it works now, the CLI, an
 
 - `crates/connect-core` (`spectra-connect-core`): the model (devices, battery, network, commands, storage, SMS, contacts), the config (`connect.toml`), the protocol, paths and how to start the service. No runtime, no D-Bus: what every client (the shell's connect-client, Files) builds on.
 - `crates/connect-service` (`spectra-connect`): the kdeconnectd adapter (`src/kdeconnect/`: reading, actions, storage, SMS, signals), the socket service (`src/service/`: clients, commands, the SMS cache with unread and seen, contacts), the CLI (`src/cli/`, the window's launcher in `cli/app.rs`), and for the tests a fake kdeconnectd (`src/fake/`) and a private bus (`src/tests/bus.rs`).
-- `shell/`: the messages window, its own Quickshell process (`connect-app.qml`): `modules/connect/` the data (ConnectLink: the socket as role `app`; Messages: the model; sms.js: pure helpers; ConnectApp: open, close, IPC), `designs/minimal/connect/` the looks. The kit's QML comes in through `links.txt` (`tools/kit-link`; the package copies it in).
-- `tools/gallery/render.sh <outdir> [style|all] [Pages]`: the window off-screen with made-up data (PNGs to compare with the mockup Phone.dc.html, PS1). `tools/messages-test/run.sh`: the model's probe in qs (also the flake check `messages-test`).
+- `shell/`: the Connect window, its own Quickshell process (`connect-app.qml`): `modules/connect/` the data (ConnectLink: the socket as role `app`; Devices: the devices, pages and pairing; devices.js: pure helpers; Messages: the Messages page's model; sms.js: pure helpers; ConnectApp: open, close, IPC), `designs/minimal/connect/` the looks. The kit's QML comes in through `links.txt` (`tools/kit-link`; the package copies it in).
+- `tools/gallery/render.sh <outdir> [style|all] [Pages]`: the window off-screen with made-up data (PNGs to compare with the shell's mockups Connect.dc.html, CW1, and Phone.dc.html, PS1). `tools/messages-test/run.sh`: the models' probe (Messages and Devices) in qs (also the flake check `messages-test`).
 - `nix/`: the package and the home-manager module (`programs.spectra.connect`).
 
 ## How it works now
@@ -17,14 +17,16 @@ For contributors and for setups beyond the README: how it works now, the CLI, an
 - Contacts: the names come from the vCards KDE Connect's contacts plugin writes (`$XDG_DATA_HOME/kpeoplevcard/kdeconnect-<id>/`), read on each `contacts`.
 - Storage: `mount` calls the sftp plugin's `mountAndWait` (kdeconnectd runs sshfs under `$XDG_RUNTIME_DIR/<id>` and waits for it), then reads the state again; `getDirectories` names the phone's storages once mounted.
 - Actions (`ping`, `ring`, `share`, `text`, `run`, pairing, `mount`) are checked against the state first (paired, in reach, plugin loaded) for a clear error; then one D-Bus call each.
-- The window: `spectra-connect messages [device]` tells the service the device (`show`, kept for windows that connect later), then asks a running window over Quickshell IPC (`connectapp`) or starts one detached (the kit's qsapp; log `connect/app.log`). In the shell the same window opens through the global `spectra:messages` (ConnectApp, the kit's AppWindowState). Closing hides it; `spectra-connect app quit` ends it.
-- The config is read on each command (`device`, `sms.messages`): a change applies without a restart.
+- The window: `spectra-connect app open [device] [--page <page>]` (and `messages [device]`, the Messages page) tells the service the device and page (`show`, kept for windows that connect later), then asks a running window over Quickshell IPC (`connectapp`) or starts one detached (the kit's qsapp; log `connect/app.log`). In the shell the same window opens through the global `spectra:messages` (ConnectApp, the kit's AppWindowState). Closing hides it; `spectra-connect app quit` ends it.
+- Several devices: the state lists the paired ones in the `devices` order first (names or ids, `"*"` the rest by name), and a command without a device goes to the first one in reach in it. What an away device offers (`supportedPlugins`), when it was last in reach and its last charge are kept in `connect/devices.json` (kdeconnectd forgets them while it is away).
+- Plugin switches go to kdeconnectd's per-device plugin config (`setPluginEnabled`, it reloads the device's plugins); there is no per-device name (a device names itself) and which apps forward notifications is set on the device.
+- The config is read on each command (`devices`, `sms.messages`): a change applies without a restart.
 
 ## CLI
 
-`spectra-connect help` lists it: `status [--json]`, `watch`, `ping`, `ring`, `send <device> <file|url>...`, `text`, `run`, `pair`, `unpair`, `accept`, `reject`, `sms list|read|send`, `mount`, `unmount`, `messages [device]`, `app [open|toggle|close|quit]`, `quit`. A device is a name, an id or the start of either; `-` is the default.
+`spectra-connect help` lists it: `status [--json]`, `watch`, `ping`, `ring`, `send <device> <file|url>...`, `text`, `run`, `pair` (prints the key, waits up to 30 s for the other side), `unpair`, `accept`, `reject`, `sms list|read|send`, `mount`, `unmount`, `plugins`, `plugin <device> <id> on|off`, `notifications`, `refresh`, `messages [device]`, `app [open|toggle|close|quit] [device] [--page <page>]`, `quit`. A device is a name, an id or the start of either; `-` is the default.
 
 ## Not yet
 
-- The shell's parts: the bar entry, popout and lock screen row, "Send to phone" and the phone in Files' Places (decision 170).
+- Answering or dismissing a forwarded notification from the Notifications page (kdeconnectd has `sendReply` and `dismiss`); opening Files right at a device's storage (Files lists it under Places).
 - MMS attachments (listed as placeholders, not fetched: `requestAttachment` and `attachmentReceived`), sending pictures, the phone's notifications (kdeconnectd posts them to the notification server itself).
