@@ -38,6 +38,20 @@ pub fn paired<'a>(devices: &'a [Device], order: &[String]) -> Vec<&'a Device> {
     out
 }
 
+/// The devices as a client lists them: the paired ones in the order, then
+/// the rest (paired ones the order leaves out, then the others) by name.
+pub fn sort(devices: &mut [Device], order: &[String]) {
+    let first: Vec<String> = paired(devices, order)
+        .iter()
+        .map(|d| d.id.clone())
+        .collect();
+    let rank = |d: &Device| {
+        let at = first.iter().position(|id| id == &d.id);
+        (at.is_none(), at, !d.paired, d.name.to_lowercase())
+    };
+    devices.sort_by_key(rank);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,5 +91,9 @@ mod tests {
         );
         assert_eq!(ids(&paired(&ds, &o(&["Stranger", "*"]))), ["p", "t", "w"]);
         assert!(paired(&ds, &[]).is_empty());
+        let mut v = ds.to_vec();
+        sort(&mut v, &o(&["work laptop"]));
+        let names: Vec<&str> = v.iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(names, ["w", "p", "t", "x"]);
     }
 }

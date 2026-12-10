@@ -17,7 +17,8 @@ pub use storage::{Storage, StorageDir};
 pub struct ConnectState {
     /// kdeconnectd answers on the session bus.
     pub available: bool,
-    /// Known devices, paired ones and ones in reach; by name.
+    /// Known devices, paired ones and ones in reach: the paired ones in the
+    /// `[connect] devices` order, then the rest by name (`order::sort`).
     pub devices: Vec<Device>,
 }
 

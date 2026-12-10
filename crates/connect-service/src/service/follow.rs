@@ -26,6 +26,7 @@ pub async fn refresh(hub: &Hub) {
             .collect()
     };
     hub.memory.lock().unwrap().apply(&mut s, now_ms());
+    spectra_connect_core::model::order::sort(&mut s.devices, &hub.config().devices);
     hub.sms.lock().unwrap().count_into(&mut s);
     hub.state.send_if_modified(|now| {
         let changed = *now != s;
