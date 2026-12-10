@@ -1,10 +1,10 @@
 # The unit's facts (126): what it is, its tier, its decisions and its live test.
 kind = "app"
 tier = "experimental"
-what = "Your phone on the desktop through KDE Connect: devices, battery, network, ping, find my phone, sharing, the phone's commands, pairing, a messages window (SMS) and its storage for Files, as a service, CLI and window over kdeconnectd's D-Bus interface."
+what = "Your phone or another device on the desktop through KDE Connect: devices, battery, network, ping, find my phone, sharing, the phone's commands, pairing, a messages window (SMS) and its storage for Files, as a service, CLI and window over kdeconnectd's D-Bus interface."
 decisions = [170]
-options = ["programs.spectra.phone"]
-config = "phone.toml or config.toml [phone]"
+options = ["programs.spectra.connect"]
+config = "connect.toml or config.toml [connect]"
 live = [
   "nix develop -c cargo test --workspace: the adapter and the service against a fake kdeconnectd on a private bus",
   "nix develop -c tools/messages-test/run.sh: the window's model",

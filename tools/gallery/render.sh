@@ -36,7 +36,7 @@ out=$(cd "$out" && pwd)
 [ "$style" = all ] && styles="filled outlined flat" || styles=$style
 status=0
 for s in $styles; do
-    rt=$(mktemp -d "${TMPDIR:-/tmp}/phone-gallery.XXXXXX")
+    rt=$(mktemp -d "${TMPDIR:-/tmp}/connect-gallery.XXXXXX")
     . "$here/../lib/xvfb.sh"
     xvfb_up 1920x1200x24 "$rt/xvfb.log" || exit 1
     xpid=$XVFB_PID
@@ -53,7 +53,7 @@ for s in $styles; do
     [ "$rc" = 0 ] || status=$rc
     kill "$xpid" 2>/dev/null || true
     wait "$xpid" 2>/dev/null || true
-    case $rt in */phone-gallery.??????) rm -rf -- "$rt" ;; esac
+    case $rt in */connect-gallery.??????) rm -rf -- "$rt" ;; esac
     grep -E 'GALLERY (WROTE|FAIL)' <<<"$log" | sed 's/.*GALLERY/GALLERY/' || true
     problems=$(grep -E "GALLERY FAIL|ERROR|WARN|TypeError|ReferenceError" <<<"$log" |
         grep -vE "HYPRLAND_INSTANCE_SIGNATURE|DBus|wl_display|global_shortcuts|GlobalShortcut|Socket error|no-service.sock" || true)

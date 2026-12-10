@@ -1,10 +1,10 @@
 import Quickshell
 import QtQuick
 import "shell/core"
-import "shell/modules/phone"
-import "shell/modules/phone/sms.js" as Sms
+import "shell/modules/connect"
+import "shell/modules/connect/sms.js" as Sms
 import "shell/designs/minimal"
-import "shell/designs/minimal/phone/window"
+import "shell/designs/minimal/connect/window"
 import "fake.js" as Fake
 
 // The messages window off-screen with fake data (render.sh): one page per
@@ -23,8 +23,8 @@ ShellRoot {
 
     // Everything from the fake phone, as the service would have sent it.
     function reset(): void {
-        PhoneLink.live = false;
-        PhoneLink.state = {
+        ConnectLink.live = false;
+        ConnectLink.state = {
             available: true,
             devices: [Fake.device]
         };
@@ -82,7 +82,7 @@ ShellRoot {
             ];
             return big;
         case "MessagesEmpty":
-            PhoneLink.state = {
+            ConnectLink.state = {
                 available: false,
                 devices: []
             };
@@ -104,7 +104,7 @@ ShellRoot {
     }
 
     Component.onCompleted: {
-        PhoneLink.live = false;
+        ConnectLink.live = false;
         ThemeFile.fake = {
             style: root.style,
             font: "rubik"

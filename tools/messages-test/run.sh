@@ -11,7 +11,7 @@ qs=${QS:-$(command -v qs || true)}
     echo "run.sh: qs not found (run in nix develop or set QS)" >&2
     exit 1
 }
-rt=$(mktemp -d "${TMPDIR:-/tmp}/spectra-phone-messages.XXXXXX")
+rt=$(mktemp -d "${TMPDIR:-/tmp}/spectra-connect-messages.XXXXXX")
 trap 'rm -r "$rt"' EXIT
 mkdir -p "$rt/cfg"
 cp "$here/shell.qml" "$rt/cfg/"

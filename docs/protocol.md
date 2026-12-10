@@ -1,6 +1,6 @@
-# Phone service protocol (v1)
+# Connect service protocol (v1)
 
-Line JSON over `$XDG_RUNTIME_DIR/spectra-phone.sock` (or `<SPECTRA_SOCKET>-phone`); every message an object with a `type`. Types: `crates/phone-core/src/protocol.rs`.
+Line JSON over `$XDG_RUNTIME_DIR/spectra-connect.sock` (or `<SPECTRA_SOCKET>-connect`); every message an object with a `type`. Types: `crates/connect-core/src/protocol.rs`.
 
 - The service sends `hello` (`version` 1, `pid`, `build`, `exe`: its real executable, so a client can tell another install or build, shell decision 108) and then `state` on connect. A client answers `hello` with `client` and `role`: `app` (the messages window), `cli` (the default) or `host` (Spectra's daemon, Files).
 - `state` (`state`: `available`, `devices`) comes whole after `hello` and on every change. A device has `id`, `name`, `kind` (`phone`, `tablet`, `desktop`, `laptop`, `tv`, `unknown`), `reachable`, `paired`, `pairing` (`none`, `requested`: we asked, `incoming`: the phone asks), `battery` (`charge` 0-100, `charging`; absent when unknown), `network` (`kind` such as `LTE`, `strength` 0-4; absent without a cellular network), `commands` (`key`, `name`, `command`), `can` (`ping`, `ring`, `share`, `sms`, `commands`, `browse`: what works now, as kdeconnectd loads a device's plugins only while it is paired and in reach), `storage`, `unread` and `key`.

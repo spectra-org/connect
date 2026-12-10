@@ -1,28 +1,28 @@
-# Spectra Phone: details
+# Spectra Connect: details
 
 For contributors and for setups beyond the README: how it works now, the CLI, and where the code is. The decision is the shell's 170 ([shell: docs/decisions](https://github.com/spectra-org/shell/tree/master/docs/decisions)).
 
-- `crates/phone-core` (`spectra-phone-core`): the model (devices, battery, network, commands, storage, SMS, contacts), the config (`phone.toml`), the protocol, paths and how to start the service. No runtime, no D-Bus: what every client (the shell's phone-client, Files) builds on.
-- `crates/phone-service` (`spectra-phone`): the kdeconnectd adapter (`src/kdeconnect/`: reading, actions, storage, SMS, signals), the socket service (`src/service/`: clients, commands, the SMS cache with unread and seen, contacts), the CLI (`src/cli/`, the window's launcher in `cli/app.rs`), and for the tests a fake kdeconnectd (`src/fake/`) and a private bus (`src/tests/bus.rs`).
-- `shell/`: the messages window, its own Quickshell process (`phone-app.qml`): `modules/phone/` the data (PhoneLink: the socket as role `app`; Messages: the model; sms.js: pure helpers; PhoneApp: open, close, IPC), `designs/minimal/phone/` the looks. The kit's QML comes in through `links.txt` (`tools/kit-link`; the package copies it in).
+- `crates/connect-core` (`spectra-connect-core`): the model (devices, battery, network, commands, storage, SMS, contacts), the config (`connect.toml`), the protocol, paths and how to start the service. No runtime, no D-Bus: what every client (the shell's connect-client, Files) builds on.
+- `crates/connect-service` (`spectra-connect`): the kdeconnectd adapter (`src/kdeconnect/`: reading, actions, storage, SMS, signals), the socket service (`src/service/`: clients, commands, the SMS cache with unread and seen, contacts), the CLI (`src/cli/`, the window's launcher in `cli/app.rs`), and for the tests a fake kdeconnectd (`src/fake/`) and a private bus (`src/tests/bus.rs`).
+- `shell/`: the messages window, its own Quickshell process (`connect-app.qml`): `modules/connect/` the data (ConnectLink: the socket as role `app`; Messages: the model; sms.js: pure helpers; ConnectApp: open, close, IPC), `designs/minimal/connect/` the looks. The kit's QML comes in through `links.txt` (`tools/kit-link`; the package copies it in).
 - `tools/gallery/render.sh <outdir> [style|all] [Pages]`: the window off-screen with made-up data (PNGs to compare with the mockup Phone.dc.html, PS1). `tools/messages-test/run.sh`: the model's probe in qs (also the flake check `messages-test`).
-- `nix/`: the package and the home-manager module (`programs.spectra.phone`).
+- `nix/`: the package and the home-manager module (`programs.spectra.connect`).
 
 ## How it works now
 
-- One service per session, `spectra-phone serve`: socket `$XDG_RUNTIME_DIR/spectra-phone.sock` (or `<SPECTRA_SOCKET>-phone`), log `phone/service.log` in the state dir when the CLI or the window started it. Under home-manager it is the user unit `spectra-phone`. It runs until stopped (`spectra-phone quit`).
+- One service per session, `spectra-connect serve`: socket `$XDG_RUNTIME_DIR/spectra-connect.sock` (or `<SPECTRA_SOCKET>-connect`), log `connect/service.log` in the state dir when the CLI or the window started it. Under home-manager it is the user unit `spectra-connect`. It runs until stopped (`spectra-connect quit`).
 - It reads kdeconnectd on the session bus (`org.kde.kdeconnect`): the daemon's `devices`, each device's properties and loaded plugins, and the battery, connectivity_report, remotecommands and sftp plugins' properties. It never starts kdeconnectd by D-Bus activation: it asks `NameHasOwner` first and shows `available: false` while none runs.
 - kdeconnectd sends no PropertiesChanged; every change has a signal of its own. The service listens to all of kdeconnectd's signals and its name's owner, and reads the whole state again 50 ms after a burst; clients get it when it changed. The share plugin's `shareReceived` goes to every client as `received`.
-- SMS: kdeconnectd's conversations adaptor fills its cache only once asked (`requestAllConversationThreads`): the service asks once a device's SMS plugin loads (again after it was gone). Its messages arrive as `conversationCreated` / `conversationUpdated` signals, which the service passes on as `sms` and keeps (per device and conversation) to answer `messages` at once and to count unread conversations. kdeconnectd cannot mark a message read on the phone, so what the window showed is kept by the service (`seen`, `phone/seen.json`: thread ids and dates).
+- SMS: kdeconnectd's conversations adaptor fills its cache only once asked (`requestAllConversationThreads`): the service asks once a device's SMS plugin loads (again after it was gone). Its messages arrive as `conversationCreated` / `conversationUpdated` signals, which the service passes on as `sms` and keeps (per device and conversation) to answer `messages` at once and to count unread conversations. kdeconnectd cannot mark a message read on the phone, so what the window showed is kept by the service (`seen`, `connect/seen.json`: thread ids and dates).
 - Contacts: the names come from the vCards KDE Connect's contacts plugin writes (`$XDG_DATA_HOME/kpeoplevcard/kdeconnect-<id>/`), read on each `contacts`.
 - Storage: `mount` calls the sftp plugin's `mountAndWait` (kdeconnectd runs sshfs under `$XDG_RUNTIME_DIR/<id>` and waits for it), then reads the state again; `getDirectories` names the phone's storages once mounted.
 - Actions (`ping`, `ring`, `share`, `text`, `run`, pairing, `mount`) are checked against the state first (paired, in reach, plugin loaded) for a clear error; then one D-Bus call each.
-- The window: `spectra-phone messages [device]` tells the service the device (`show`, kept for windows that connect later), then asks a running window over Quickshell IPC (`phoneapp`) or starts one detached (the kit's qsapp; log `phone/app.log`). In the shell the same window opens through the global `spectra:messages` (PhoneApp, the kit's AppWindowState). Closing hides it; `spectra-phone app quit` ends it.
+- The window: `spectra-connect messages [device]` tells the service the device (`show`, kept for windows that connect later), then asks a running window over Quickshell IPC (`connectapp`) or starts one detached (the kit's qsapp; log `connect/app.log`). In the shell the same window opens through the global `spectra:messages` (ConnectApp, the kit's AppWindowState). Closing hides it; `spectra-connect app quit` ends it.
 - The config is read on each command (`device`, `sms.messages`): a change applies without a restart.
 
 ## CLI
 
-`spectra-phone help` lists it: `status [--json]`, `watch`, `ping`, `ring`, `send <device> <file|url>...`, `text`, `run`, `pair`, `unpair`, `accept`, `reject`, `sms list|read|send`, `mount`, `unmount`, `messages [device]`, `app [open|toggle|close|quit]`, `quit`. A device is a name, an id or the start of either; `-` is the default.
+`spectra-connect help` lists it: `status [--json]`, `watch`, `ping`, `ring`, `send <device> <file|url>...`, `text`, `run`, `pair`, `unpair`, `accept`, `reject`, `sms list|read|send`, `mount`, `unmount`, `messages [device]`, `app [open|toggle|close|quit]`, `quit`. A device is a name, an id or the start of either; `-` is the default.
 
 ## Not yet
 

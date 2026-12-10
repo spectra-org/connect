@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/phone-core", "crates/phone-service"]
+members = ["crates/connect-core", "crates/connect-service"]
 
 [workspace.package]
 edition = "2024"

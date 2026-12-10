@@ -640,18 +640,13 @@ version = "0.3.0"
 source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
 
 [[package]]
-name = "spectra-macros"
-version = "0.3.0"
-source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
-
-[[package]]
-name = "spectra-phone"
+name = "spectra-connect"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "serde",
  "serde_json",
- "spectra-phone-core",
+ "spectra-connect-core",
  "spectra-qsapp",
  "spectra-rt",
  "spectra-servicekit",
@@ -660,7 +655,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "spectra-phone-core"
+name = "spectra-connect-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -671,6 +666,11 @@ dependencies = [
  "tempfile",
  "toml",
 ]
+
+[[package]]
+name = "spectra-macros"
+version = "0.3.0"
+source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
 
 [[package]]
 name = "spectra-qsapp"

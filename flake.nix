@@ -1,5 +1,5 @@
 {
-    description = "Spectra Phone: your phone on the desktop through KDE Connect (kdeconnectd), its service and CLI (with or without the Spectra shell)";
+    description = "Spectra Connect: your phone or another device on the desktop through KDE Connect (kdeconnectd), its service and CLI (with or without the Spectra shell)";
 
     inputs = {
         nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

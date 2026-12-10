@@ -1,7 +1,7 @@
 import Quickshell
 import QtQuick
-import "shell/modules/phone"
-import "shell/modules/phone/sms.js" as Sms
+import "shell/modules/connect"
+import "shell/modules/connect/sms.js" as Sms
 
 // The messages window's model tests (run.sh). Prints "MESSAGES OK <n>" or
 // "MESSAGES FAIL ..." lines, then quits. Made-up numbers and texts only.
@@ -55,8 +55,8 @@ ShellRoot {
         eq("when yesterday", Sms.when(now - 86400000, now), "Yesterday");
 
         // Messages, fed as the service feeds it.
-        PhoneLink.live = false;
-        PhoneLink.state = {
+        ConnectLink.live = false;
+        ConnectLink.state = {
             available: true,
             devices: [
                 {

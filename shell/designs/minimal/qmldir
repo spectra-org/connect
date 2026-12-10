@@ -5,4 +5,4 @@ EffectsAnim motion/EffectsAnim.qml
 SmallAnim motion/SmallAnim.qml
 SmallColorAnim motion/SmallColorAnim.qml
 AppWindow AppWindow.qml
-PhoneAppMain PhoneAppMain.qml
+ConnectAppMain ConnectAppMain.qml
