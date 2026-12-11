@@ -33,6 +33,7 @@ fn client_messages_read_with_defaults() {
 fn state_round_trips_and_leaves_out_what_is_unknown() {
     let s = ServerMsg::State {
         state: ConnectState {
+            order_set: false,
             available: true,
             devices: vec![Device {
                 id: "a".into(),

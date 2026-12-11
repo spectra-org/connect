@@ -22,6 +22,8 @@ spectra-connect: your phones, tablets and computers on the desktop, through KDE 
   plugins <device>                 its KDE Connect plugins, on or off
   plugin <device> <id> on|off       turn one on or off (kdeconnectd's plugin config)
   notifications <device>           what it forwarded that kdeconnectd still holds
+  main [device|none]               the main device: first everywhere, the default
+                                   while in reach (alone: which one)
   refresh                          look for devices again
   messages [device]                the window on the Messages page
   app [open|toggle|close|quit] [device] [--page <page>]
@@ -30,7 +32,8 @@ spectra-connect: your phones, tablets and computers on the desktop, through KDE 
   quit                             stop the service
 
 <device> is a name, an id or the start of either; `-` is the default
-(the first paired device in reach in [connect] devices).";
+(the first paired device in reach: the main device, then the most recently
+in reach; or the order [connect] devices sets).";
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();

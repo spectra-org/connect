@@ -25,6 +25,7 @@ impl Kdc {
         }
         devices.sort_by_key(|a| a.name.to_lowercase());
         ConnectState {
+            order_set: false,
             available: true,
             devices,
         }

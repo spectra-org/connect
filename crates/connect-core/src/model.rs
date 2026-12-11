@@ -17,9 +17,13 @@ pub use storage::{Storage, StorageDir};
 pub struct ConnectState {
     /// kdeconnectd answers on the session bus.
     pub available: bool,
-    /// Known devices, paired ones and ones in reach: the paired ones in the
-    /// `[connect] devices` order, then the rest by name (`order::sort`).
+    /// Known devices, paired ones and ones in reach: the paired ones in
+    /// `order`'s order, then the rest by name (`order::sort`).
     pub devices: Vec<Device>,
+    /// `[connect] devices` names devices: it sets the order, and the main
+    /// device (`Device::main`) cannot be picked.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub order_set: bool,
 }
 
 /// One device kdeconnectd knows (a phone, a tablet, a computer, a TV).
@@ -73,6 +77,11 @@ pub struct Device {
     /// While away: the charge it last said (`battery` is `None` then).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_battery: Option<Battery>,
+    /// The main device, picked at runtime (the window, `spectra-connect
+    /// main`; kept in `devices.json`): first in the order, the default for
+    /// commands and the menu while in reach. Never set while `order_set`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub main: bool,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -81,6 +90,10 @@ fn is_zero(n: &u32) -> bool {
 
 fn is_zero_i64(n: &i64) -> bool {
     *n == 0
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// A pairing in progress.
@@ -139,8 +152,8 @@ pub struct Can {
 impl ConnectState {
     /// The device `query` names: its id, its name (any case) or the start of
     /// either when only one fits. Empty: the first paired device in reach in
-    /// `order` (`[connect] devices`, `order::paired`), else the first paired
-    /// one in that order.
+    /// the order (`order::paired`: the main device first, or `[connect]
+    /// devices`), else the first paired one in it.
     pub fn find(&self, query: &str, order: &[String]) -> Result<&Device, String> {
         let query = query.trim();
         if query.is_empty() {
@@ -208,6 +221,7 @@ mod tests {
     #[test]
     fn finds_by_id_name_and_unique_start() {
         let s = ConnectState {
+            order_set: false,
             available: true,
             devices: vec![
                 dev("a1", "Pixel", true, true),
@@ -227,6 +241,7 @@ mod tests {
     #[test]
     fn empty_takes_the_first_in_reach_in_the_order() {
         let mut s = ConnectState {
+            order_set: false,
             available: true,
             devices: vec![
                 dev("a1", "Pixel", true, true),

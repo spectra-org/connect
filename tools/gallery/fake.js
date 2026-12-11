@@ -84,6 +84,7 @@ const device = {
     kind: "phone",
     reachable: true,
     paired: true,
+    main: true,
     pairing: "none",
     battery: {
         charge: 72,

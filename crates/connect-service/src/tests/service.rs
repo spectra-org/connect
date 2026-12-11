@@ -21,11 +21,16 @@ pub(super) struct Running {
 }
 
 pub(super) async fn start(bus: &PrivateBus) -> Running {
+    start_with(bus, Config::default()).await
+}
+
+/// `start` with this config.
+pub(super) async fn start_with(bus: &PrivateBus, config: Config) -> Running {
     let dir = tempfile::tempdir().unwrap();
     let opts = Opts {
         socket: dir.path().join("s"),
         bus: Some(bus.address.clone()),
-        config: Some(Config::default()),
+        config: Some(config),
         contacts: Some(dir.path().join("contacts")),
         seen: Some(dir.path().join("seen.json")),
         memory: Some(dir.path().join("devices.json")),

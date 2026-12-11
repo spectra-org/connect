@@ -179,6 +179,13 @@ pub async fn run(cmd: &str, args: &[String]) -> anyhow::Result<()> {
                 enabled,
             }
         }
+        "main" => match main_msg(args)? {
+            Some(m) => m,
+            None => {
+                println!("{}", main_text(&state));
+                return Ok(());
+            }
+        },
         "refresh" => ClientMsg::Refresh { seq: 1 },
         "notifications" => return notifications(&mut link, &d()).await,
         _ => bail!("unknown command {cmd:?} (spectra-connect help)"),
@@ -310,5 +317,68 @@ async fn sms(link: &mut Link, args: &[String]) -> anyhow::Result<()> {
             .await
         }
         _ => bail!("sms list|read|send (spectra-connect help)"),
+    }
+}
+
+/// `main <device|none>`: the `set_main` it sends; `None` without an
+/// argument (print the main device).
+fn main_msg(args: &[String]) -> anyhow::Result<Option<ClientMsg>> {
+    let Some(a) = args.first() else {
+        return Ok(None);
+    };
+    if args.len() > 1 || a == "-" {
+        bail!("main <device|none>");
+    }
+    let device = if a.eq_ignore_ascii_case("none") {
+        String::new()
+    } else {
+        a.clone()
+    };
+    Ok(Some(ClientMsg::SetMain { seq: 1, device }))
+}
+
+/// What `main` alone prints.
+fn main_text(s: &ConnectState) -> String {
+    if s.order_set {
+        return "set in config ([connect] devices)".into();
+    }
+    s.devices
+        .iter()
+        .find(|d| d.main)
+        .map_or("none".into(), |d| d.name.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use spectra_connect_core::model::Device;
+
+    fn args(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn main_takes_a_device_or_none() {
+        let set = |d: &str| {
+            Some(ClientMsg::SetMain {
+                seq: 1,
+                device: d.into(),
+            })
+        };
+        assert_eq!(main_msg(&args(&["Pixel 8"])).unwrap(), set("Pixel 8"));
+        assert_eq!(main_msg(&args(&["None"])).unwrap(), set(""));
+        assert_eq!(main_msg(&args(&[])).unwrap(), None);
+        assert!(main_msg(&args(&["-"])).is_err(), "no default device here");
+        assert!(main_msg(&args(&["a", "b"])).is_err());
+        let mut s = ConnectState::default();
+        assert_eq!(main_text(&s), "none");
+        s.devices.push(Device {
+            name: "Pixel 8".into(),
+            main: true,
+            ..Default::default()
+        });
+        assert_eq!(main_text(&s), "Pixel 8");
+        s.order_set = true;
+        assert!(main_text(&s).contains("config"));
     }
 }

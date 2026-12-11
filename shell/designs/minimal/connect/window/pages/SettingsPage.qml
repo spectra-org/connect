@@ -9,7 +9,8 @@ import "../../../blocks"
 import "../.."
 import ".."
 
-// Settings: the device's KDE Connect plugins (kdeconnectd's per-device
+// Settings: the main device switch (kept by the service; off while
+// [connect] devices sets the order), the device's KDE Connect plugins (kdeconnectd's per-device
 // plugin config), its name (its own: set on the device), the key, Unpair.
 //   device
 Column {
@@ -19,6 +20,39 @@ Column {
 
     spacing: Look.space.md
 
+    PageCard {
+        width: root.width
+        icon: "star"
+        title: "Main device"
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: Look.control.md
+            Label {
+                anchors.left: parent.left
+                anchors.right: mainSwitch.left
+                anchors.rightMargin: Look.space.md
+                anchors.verticalCenter: parent.verticalCenter
+                elide: Text.ElideRight
+                text: Devices.state?.order_set ? "Set in config" : root.device?.main ? "This is the main device" : "Make it the main device"
+            }
+            Switch {
+                id: mainSwitch
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                enabled: !Devices.state?.order_set
+                checked: root.device?.main === true
+                accessibleName: "Main device"
+                onToggled: Devices.setMain(!(root.device?.main === true))
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            role: "bodySmall"
+            color: Theme.onSurfaceVariant
+            wrapMode: Text.Wrap
+            text: Devices.state?.order_set ? "[connect] devices sets the order of the devices." : "First in the menu, the lock and here, and the default while in reach. One at a time."
+        }
+    }
     PageCard {
         width: root.width
         icon: "extension"

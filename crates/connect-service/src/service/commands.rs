@@ -5,6 +5,7 @@ use spectra_connect_core::model::{Device, Message, Pairing};
 use spectra_connect_core::protocol::{ClientMsg, PAGES, Role, ServerMsg};
 
 use super::{Event, Hub, contacts, follow};
+use spectra_connect_core::model::order;
 
 pub async fn run(hub: &Hub, role: Role, m: ClientMsg) -> Vec<ServerMsg> {
     let seq = m.seq();
@@ -283,6 +284,23 @@ async fn answer(hub: &Hub, role: Role, m: ClientMsg) -> Result<Option<ServerMsg>
                 return Err(format!("{} has no plugin {plugin:?}", d.name));
             }
             bus(k.set_plugin(&d.id, &plugin, enabled).await)
+        }
+        ClientMsg::SetMain { device: q, .. } => {
+            if order::configured(&hub.config().devices) {
+                return Err("the order is set in config ([connect] devices)".into());
+            }
+            let id = if q.trim().is_empty() {
+                None
+            } else {
+                let d = device(hub, &q)?;
+                if !d.paired {
+                    return Err(format!("{} is not paired", d.name));
+                }
+                Some(d.id)
+            };
+            hub.memory.lock().unwrap().set_main(id);
+            follow::refresh(hub).await;
+            Ok(None)
         }
         ClientMsg::Refresh { .. } => {
             if !hub.state.borrow().available {

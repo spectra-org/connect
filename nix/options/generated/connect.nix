@@ -19,7 +19,7 @@ let
 in
 {
   bar = o.opt { type = d.Bar; description = "`[bar]`: Spectra's connect bar entry."; rust = { look = "devices"; }; };
-  devices = o.opt { type = (t.listOf t.str); description = "The order of the paired devices in Spectra's menu, the window and the\nlock: names (any case) or ids, `\"*\"` the rest by name; a paired device\nnone of them names is left out. A command without a device goes to the\nfirst one in reach in this order."; rust = [ "*" ]; };
+  devices = o.opt { type = (t.listOf t.str); description = "Optional: a fixed order of the paired devices in Spectra's menu, the\nwindow and the lock, instead of the runtime one (the main device picked\nin the window or with `spectra-connect main`, then the most recently in\nreach, then by name). Names (any case) or ids, `\"*\"` the rest by name;\na paired device none of them names is left out. While it names a\ndevice, no main device can be picked. A command without a device goes\nto the first one in reach in the order."; rust = [ "*" ]; };
   enable = o.opt { type = t.bool; description = "Use the connect app (on where it is installed unless set)."; rust = true; };
   menu = o.opt { type = d.Menu; description = "`[menu]`: Spectra's connect menu (the bar entry's popout)."; rust = { away = "show"; max_rows = 6; }; };
   sms = o.opt { type = d.Sms; description = "`[sms]`: the conversations."; rust = { messages = 30; }; };

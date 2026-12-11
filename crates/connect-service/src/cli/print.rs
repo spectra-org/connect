@@ -89,6 +89,7 @@ mod tests {
             "kdeconnectd is not running\n"
         );
         let s = ConnectState {
+            order_set: false,
             available: true,
             devices: vec![Device {
                 id: "p1".into(),

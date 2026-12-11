@@ -96,7 +96,7 @@ ShellRoot {
             return Qt.size(1100, 600);
         case "ConnectSettings":
             page("fake_work", "settings");
-            return Qt.size(1100, 760);
+            return Qt.size(1100, 900);
         case "ConnectPair":
             page("fake_new", "overview");
             return Qt.size(1100, 600);

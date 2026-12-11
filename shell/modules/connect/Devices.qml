@@ -174,6 +174,17 @@ Singleton {
             });
     }
 
+    // The shown device as the main device (`on`), or none; refused by the
+    // service while `[connect] devices` sets the order.
+    function setMain(on: bool): void {
+        if (device)
+            send({
+                type: "set_main",
+                seq: nextSeq(),
+                device: on ? device.id : ""
+            });
+    }
+
     function refresh(): void {
         send({
             type: "refresh",

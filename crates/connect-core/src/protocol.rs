@@ -234,6 +234,15 @@ pub enum ClientMsg {
         #[serde(default)]
         seq: u64,
     },
+    /// Makes `device` the main device (first in the order, the default while
+    /// in reach), kept in the service's state; empty: none. Refused while
+    /// `[connect] devices` sets the order (`ConnectState::order_set`).
+    SetMain {
+        #[serde(default)]
+        seq: u64,
+        #[serde(default)]
+        device: String,
+    },
     /// The notifications the device forwarded that kdeconnectd still holds,
     /// answered with `notifications`. Not for a host.
     Notifications {
@@ -361,6 +370,7 @@ impl ClientMsg {
             | ClientMsg::Show { seq, .. }
             | ClientMsg::Plugins { seq, .. }
             | ClientMsg::SetPlugin { seq, .. }
+            | ClientMsg::SetMain { seq, .. }
             | ClientMsg::Refresh { seq }
             | ClientMsg::Notifications { seq, .. } => *seq,
         }

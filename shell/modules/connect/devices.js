@@ -1,8 +1,8 @@
 .pragma library
 
 // The devices as the window shows them (CW1, shell decision 175): pure
-// functions over the service's state (its devices come in the [connect]
-// devices order).
+// functions over the service's state (its devices come in its order: the
+// main device, then the most recently in reach, or [connect] devices).
 
 // KDE Connect's device types to glyphs.
 const GLYPHS = {

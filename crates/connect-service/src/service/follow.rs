@@ -6,6 +6,7 @@
 
 use std::time::Duration;
 
+use spectra_connect_core::model::order;
 use spectra_rt::stream::{Stream, StreamExt};
 
 use super::{Event, Hub};
@@ -26,7 +27,12 @@ pub async fn refresh(hub: &Hub) {
             .collect()
     };
     hub.memory.lock().unwrap().apply(&mut s, now_ms());
-    spectra_connect_core::model::order::sort(&mut s.devices, &hub.config().devices);
+    let order = hub.config().devices;
+    s.order_set = order::configured(&order);
+    if s.order_set {
+        s.devices.iter_mut().for_each(|d| d.main = false);
+    }
+    order::sort(&mut s.devices, &order);
     hub.sms.lock().unwrap().count_into(&mut s);
     hub.state.send_if_modified(|now| {
         let changed = *now != s;
