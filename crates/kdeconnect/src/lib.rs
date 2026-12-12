@@ -15,6 +15,9 @@ pub mod watch;
 
 use std::collections::HashMap;
 
+/// The model the adapter reads into (devices, storage, messages).
+pub use spectra_connect_core::model;
+
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use zbus::{Connection, OwnedVariant, Type};
