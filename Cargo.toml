@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/connect-core", "crates/connect-service"]
+members = ["crates/connect-core", "crates/connect-service", "crates/kdeconnect"]
 
 [workspace.package]
 edition = "2024"

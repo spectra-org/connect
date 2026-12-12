@@ -4,8 +4,8 @@
 use zbus::{Connection, OwnedVariant, interface};
 
 use super::{Shared, emit};
-use crate::kdeconnect::sms::{Address, InVariant};
-use crate::kdeconnect::{device_path, iface};
+use crate::sms::{Address, InVariant};
+use crate::{device_path, iface};
 
 pub struct Daemon(pub Shared);
 
@@ -55,7 +55,7 @@ impl Device {
         emit(conn, &p, iface::DEVICE, "pairStateChanged", &(state,)).await;
         emit(
             conn,
-            crate::kdeconnect::DAEMON_PATH,
+            crate::DAEMON_PATH,
             iface::DAEMON,
             "pairingRequestsChanged",
             &(),
@@ -219,7 +219,7 @@ impl Conversations {
         for m in msgs {
             if newest
                 .get(&m.6)
-                .is_none_or(|n: &crate::kdeconnect::sms::RawMessage| n.3 < m.3)
+                .is_none_or(|n: &crate::sms::RawMessage| n.3 < m.3)
             {
                 newest.insert(m.6, m);
             }
@@ -394,7 +394,7 @@ impl Sftp {
     }
 
     async fn emit(&self, conn: &Connection, member: &str) {
-        let p = crate::kdeconnect::plugin_path(&self.1, crate::kdeconnect::plugin::SFTP);
+        let p = crate::plugin_path(&self.1, crate::plugin::SFTP);
         emit(conn, &p, iface::SFTP, member, &()).await;
     }
 }

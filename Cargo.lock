@@ -647,6 +647,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spectra-connect-core",
+ "spectra-kdeconnect",
  "spectra-qsapp",
  "spectra-rt",
  "spectra-servicekit",
@@ -665,6 +666,18 @@ dependencies = [
  "spectra-servicekit",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "spectra-kdeconnect"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "spectra-connect-core",
+ "spectra-rt",
+ "tempfile",
+ "zbus",
 ]
 
 [[package]]

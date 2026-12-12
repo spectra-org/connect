@@ -1,9 +1,12 @@
-//! The adapter to kdeconnectd: its D-Bus interface as KDE Connect 26.08
-//! exports it (core/daemon.h, core/device.h, the plugins' headers). Not a
-//! stable public API: a new KDE Connect is checked against `fake/`, which
-//! copies these names and signatures.
+//! The kdeconnectd adapter: its D-Bus interface as KDE Connect 26.08
+//! exports it (core/daemon.h, core/device.h, the plugins' headers), read into
+//! spectra-connect-core's model. Not a stable public API: a new KDE Connect is
+//! checked against `fake`, which copies these names and signatures. Used by
+//! the connect service and by Files when no connect service runs (179).
 
 mod actions;
+#[cfg(feature = "fake")]
+pub mod fake;
 mod manage;
 mod read;
 pub mod sms;
