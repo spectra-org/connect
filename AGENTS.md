@@ -24,6 +24,7 @@ The brief for this repo; the project-wide rules follow at the end. Tier: experim
 - The share plugin's `shareReceived` carries a `file://` URL for a received file, a bare path for a text kdeconnectd wrote to a file, or the link itself (`protocol::share::local_path`).
 - Tests that check the state after a `done`: `Link::within` skips the states before the `done`; use `state_now` (a new client's first state) in `tests/service.rs`.
 - The window's QML loads through `links.txt`: run `tools/kit-link` (the dev shell does) before the gallery or the probe.
+- The editor's qmlls runs outside the dev shell and takes its import paths (Qt, Quickshell) from `.qmlls.ini` (git-ignored), which the dev shell writes on entry: enter it (or `direnv reload`) after a `flake.lock` change, then restart qmlls.
 
 ## Live test
 1. `nix develop -c cargo test --workspace` (the adapter and the service against the fake kdeconnectd on a private bus).
