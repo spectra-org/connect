@@ -8,7 +8,7 @@ use spectra_connect_core::protocol::ServerMsg;
 
 use super::Hub;
 use super::commands::{able, device};
-use crate::portal::{self, Picked};
+use spectra_portal::{Ask, Picked};
 
 pub async fn run(hub: Arc<Hub>, seq: u64, query: String, parent: String) -> ServerMsg {
     match pick(&hub, &query, &parent).await {
@@ -21,8 +21,14 @@ async fn pick(hub: &Hub, query: &str, parent: &str) -> Result<(String, u32), Str
     let d = device(hub, query)?;
     able(&d, d.can.share, "share")?;
     let title = format!("Send to {}", d.name);
-    let uris = match portal::open_files(hub.kdc.connection(), parent, &title).await? {
-        Picked::Files(u) => u,
+    let ask = Ask {
+        title,
+        parent: parent.into(),
+        ..Ask::default()
+    };
+    let picked = spectra_portal::pick(hub.kdc.connection(), &ask).await;
+    let uris = match picked.map_err(|e| e.to_string())? {
+        Picked::Uris(u) => u,
         Picked::Cancelled => return Ok((d.id, 0)),
     };
     // It may have gone while the chooser was open.

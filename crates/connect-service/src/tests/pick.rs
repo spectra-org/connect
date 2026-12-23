@@ -6,8 +6,7 @@ use spectra_servicekit::link::Link;
 
 use super::bus::bus_or_skip;
 use super::service::{WAIT, client, done, start, state_where, stop};
-use crate::fake::portal::{Answer, FakePortal};
-use crate::fake::{Fake, FakeDevice};
+use crate::fake::{Answer, Asked, Fake, FakeDevice, FakePortal};
 
 fn pick(seq: u64, device: &str) -> ClientMsg {
     ClientMsg::SendPick {
@@ -37,7 +36,7 @@ async fn picked_files_go_to_the_device_and_a_cancel_sends_nothing() {
     fake.add(FakeDevice::phone("p1", "Pixel 8")).await;
     let a = "file:///home/me/a%20b.jpg".to_owned();
     let b = "file:///home/me/c.pdf".to_owned();
-    let portal = FakePortal::start(&bus.address, Answer::Files(vec![a.clone(), b.clone()])).await;
+    let portal = FakePortal::start(&bus.address, Answer::Uris(vec![a.clone(), b.clone()])).await;
     let r = start(&bus).await;
     let (mut l, _) = client(&r, Role::Host).await;
     assert_eq!(answer(&mut l, pick(1, "")).await, Ok(2));
@@ -47,7 +46,12 @@ async fn picked_files_go_to_the_device_and_a_cancel_sends_nothing() {
     );
     assert_eq!(
         portal.asked(),
-        [(String::new(), "Send to Pixel 8".to_owned(), true)]
+        [Asked {
+            method: "OpenFile".into(),
+            title: "Send to Pixel 8".into(),
+            multiple: true,
+            ..Asked::default()
+        }]
     );
     portal.answer(Answer::Cancel);
     assert_eq!(answer(&mut l, pick(2, "Pixel")).await, Ok(0));
