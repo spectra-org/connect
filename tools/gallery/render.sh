@@ -5,6 +5,7 @@
 #   tools/gallery/render.sh <outdir> [filled|outlined|flat|all] [Page,Page]
 # Pages: Connect{Overview,Away,Files,Commands,Notifications,Settings,Pair,
 # Pairing,Add,Request,Slim,None}, Messages{Window,Narrow,New,Failed,Empty}.
+# A page with the suffix Controls is that page in a window with its own buttons.
 # Isolated as the shell's gallery: a private
 # Xvfb (-nolisten unix, tools/lib/xvfb.sh), temporary XDG dirs, no D-Bus, no
 # service (SPECTRA_SOCKET points nowhere). GALLERY_SCALE=2 renders at that

@@ -15,7 +15,7 @@ ShellRoot {
 
     readonly property string out: Quickshell.env("GALLERY_OUT") || "."
     readonly property string style: Quickshell.env("GALLERY_STYLE") || "filled"
-    readonly property var all: ["ConnectOverview", "ConnectAway", "ConnectFiles", "ConnectCommands", "ConnectNotifications", "ConnectSettings", "ConnectPair", "ConnectPairing", "ConnectAdd", "ConnectRequest", "ConnectSlim", "ConnectNone", "MessagesWindow", "MessagesNarrow", "MessagesNew", "MessagesFailed", "MessagesEmpty"]
+    readonly property var all: ["ConnectOverview", "ConnectAway", "ConnectFiles", "ConnectCommands", "ConnectNotifications", "ConnectSettings", "ConnectPair", "ConnectPairing", "ConnectAdd", "ConnectRequest", "ConnectSlim", "ConnectNone", "MessagesWindow", "MessagesNarrow", "MessagesNew", "MessagesFailed", "MessagesEmpty", "ConnectOverviewControls", "ConnectRequestControls", "MessagesWindowControls"]
     readonly property var pages: {
         const want = (Quickshell.env("GALLERY_PAGES") || "").split(",").filter(p => p !== "");
         return want.length === 0 ? all : want;
@@ -50,7 +50,13 @@ ShellRoot {
         };
     }
 
-    function setUp(name: string): size {
+    // A page named ...Controls is the base page in a window without the
+    // desktop's title bar (179 WC1): its own buttons.
+    function setUp(which: string): size {
+        const own = which.endsWith("Controls");
+        const name = own ? which.slice(0, -8) : which;
+        host.ownControls = own;
+        host.frameless = own;
         reset();
         const big = Qt.size(1200, 760);
         const page = (id, p) => {
@@ -216,6 +222,9 @@ ShellRoot {
     }
 
     FloatingWindow {
+        id: host
+        property bool ownControls: false
+        property bool frameless: false
         implicitWidth: 1300
         implicitHeight: 860
         color: Theme.surface
