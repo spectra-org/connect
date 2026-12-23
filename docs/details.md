@@ -8,6 +8,19 @@ For contributors and for setups beyond the README: how it works now, the CLI, an
 - `tools/gallery/render.sh <outdir> [style|all] [Pages]`: the window off-screen with made-up data (PNGs to compare with the shell's mockups Connect.dc.html, CW1, and Phone.dc.html, PS1). `tools/messages-test/run.sh`: the models' probe (Messages and Devices) in qs (also the flake check `messages-test`).
 - `nix/`: the package and the home-manager module (`programs.spectra.connect`).
 
+## What it supports
+
+| What | Supported |
+| --- | --- |
+| Devices | several at once: name, kind, in reach, paired, their order (the main device, picked in Settings or with `spectra-connect main`, first; then the most recently in reach; `devices` in the config overrides it); pairing (the key, accept, reject), pair, unpair; what an away one offers, when it was last seen and its last charge |
+| State | battery and charging, cellular network and strength |
+| Actions | ping, find my phone, send files and links, text to the clipboard, the phone's commands |
+| Window | Connect: a device sidebar and a page per device (Overview, Messages, Files, Commands, Notifications, Settings), pairing |
+| Settings | the main device, each device's KDE Connect plugins on or off, its forwarded notifications, look for devices again |
+| SMS | the Messages page: conversations, messages, send to a conversation or new numbers, unread counts, contacts' names |
+| Files | mount the phone's storage (KDE Connect's SFTP), files received from the phone |
+
+
 ## How it works now
 
 - One service per session, `spectra-connect serve`: socket `$XDG_RUNTIME_DIR/spectra-connect.sock` (or `<SPECTRA_SOCKET>-connect`), log `connect/service.log` in the state dir when the CLI or the window started it. Under home-manager it is the user unit `spectra-connect`. It runs until stopped (`spectra-connect quit`).
@@ -22,6 +35,18 @@ For contributors and for setups beyond the README: how it works now, the CLI, an
 - Several devices: the state lists the paired ones first in the order (`model/order.rs`): the main device (one at a time, picked in the window's Settings or with `spectra-connect main <device|none>`, kept in `connect/devices.json`), then the most recently in reach (in reach now, then by when last seen), then by name; `devices` in the config, when it names a device, sets a fixed order instead (names or ids, `"*"` the rest by name; `state.order_set`, and `set_main` is refused). A command without a device goes to the first one in reach in the order. What an away device offers (`supportedPlugins`), when it was last in reach and its last charge are kept in `connect/devices.json` (kdeconnectd forgets them while it is away).
 - Plugin switches go to kdeconnectd's per-device plugin config (`setPluginEnabled`, it reloads the device's plugins); there is no per-device name (a device names itself) and which apps forward notifications is set on the device.
 - The config is read on each command (`devices`, `sms.messages`): a change applies without a restart.
+
+## The window and Messages
+
+
+- `spectra-connect serve` (the user unit `spectra-connect`) follows kdeconnectd on the session bus: every kdeconnectd signal reads the state again; SMS come as they arrive. It never starts kdeconnectd itself.
+- Clients talk to it over `$XDG_RUNTIME_DIR/spectra-connect.sock` (line JSON, `docs/protocol.md`). The CLI and the window start it when none runs. Spectra's daemon connects as a `host`: devices, their state and the unread count, never a message.
+- Once a phone's SMS plugin is there, the service asks it for its conversations, so the unread count (conversations whose newest message is unread and was not shown in the window) is there without a window.
+- The Connect window (`spectra-connect app open [device] [--page <page>]`, shell decision 175's CW1): its own Quickshell process; a sidebar of the devices (Paired with their charge, in the order: the main device, then the most recently in reach; In reach, not paired; "Pair a new device…"; under 900 px only the glyphs) and the shown device's page: a header (glyph, name, status, network, charge) and the tabs Overview (its actions, battery, mobile network, storage), Messages (only with SMS), Files ("Browse in Files" mounts it, Files lists it under Places; "Send file…" opens the desktop's file chooser through the XDG portal and sends what is picked), Commands (the device's own, Run), Notifications (what it forwarded that kdeconnectd still holds) and Settings (Main device, its plugins on or off, its name, the key, Unpair). A stranger in reach shows a Pair page: Pair, both sides show the key, 30 s for the other side (Cancel), then it moves to Paired on Overview; a request from another device is a banner (key, Accept, Reject) over any page. An away device: last seen, its last known charge, its actions off (what it offers is kept from when it was in reach: `devices.json` in the state dir). Keys: `j`/`k` devices, `1`–`6` tabs, Esc closes; the Messages page keeps its own keys (below; `1`–`6` leave it).
+- The Messages page (`spectra-connect messages [device]`, decision 170's PS1): two panes (the conversations with search, the thread with day separators and the compose field), a status line with the phone, when it last synced and the keys. Keyboard first: `j`/`k` or the arrows move through the conversations, `g`/`G` the first and last, `/` searches, `i` or Enter writes (Enter sends, Shift+Enter a new line, Esc leaves the field), Ctrl+N a new message, `r` asks the phone again, Esc closes. Names come from KDE Connect's synced contacts. A message stays "sending…" until it is on the phone; one kdeconnectd refused says why and is sent again on a click. MMS parts show as placeholders (not fetched yet). Under 880 px one pane: the list, then the thread.
+- The kdeconnectd adapter is a library of its own, `spectra-kdeconnect` (`crates/kdeconnect`): the service uses it, and so does [Files](https://github.com/spectra-org/files) when no connect service runs (shell decision 179: phones in Places, Send to phone and the phone's storage straight from kdeconnectd, e.g. on KDE Plasma). Messages and the Connect window need the service.
+- The phone's storage: `spectra-connect mount -` (or the `mount` command, for Files) has kdeconnectd mount it with sshfs; the state shows where and the phone's folders. Files the phone sends come to every client as `received`.
+
 
 ## CLI
 
