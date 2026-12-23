@@ -24,6 +24,9 @@ pub struct ConnectState {
     /// device (`Device::main`) cannot be picked.
     #[serde(default, skip_serializing_if = "is_false")]
     pub order_set: bool,
+    /// `[connect] decorations`: auto | app | system | none (empty: auto).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub decorations: String,
 }
 
 /// One device kdeconnectd knows (a phone, a tablet, a computer, a TV).
@@ -222,6 +225,7 @@ mod tests {
     fn finds_by_id_name_and_unique_start() {
         let s = ConnectState {
             order_set: false,
+            decorations: String::new(),
             available: true,
             devices: vec![
                 dev("a1", "Pixel", true, true),
@@ -242,6 +246,7 @@ mod tests {
     fn empty_takes_the_first_in_reach_in_the_order() {
         let mut s = ConnectState {
             order_set: false,
+            decorations: String::new(),
             available: true,
             devices: vec![
                 dev("a1", "Pixel", true, true),

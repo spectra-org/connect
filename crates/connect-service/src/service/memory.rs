@@ -135,6 +135,7 @@ mod tests {
     fn state(reachable: bool) -> ConnectState {
         ConnectState {
             order_set: false,
+            decorations: String::new(),
             available: true,
             devices: vec![Device {
                 id: "p".into(),

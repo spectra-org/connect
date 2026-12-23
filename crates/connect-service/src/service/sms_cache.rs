@@ -155,6 +155,7 @@ mod tests {
         assert_eq!(c.unread("p"), [1], "read, and answered, are not unread");
         let mut s = ConnectState {
             order_set: false,
+            decorations: String::new(),
             available: true,
             devices: vec![Device {
                 id: "p".into(),

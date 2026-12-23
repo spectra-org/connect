@@ -27,7 +27,9 @@ pub async fn refresh(hub: &Hub) {
             .collect()
     };
     hub.memory.lock().unwrap().apply(&mut s, now_ms());
-    let order = hub.config().devices;
+    let cfg = hub.config();
+    let order = cfg.devices;
+    s.decorations = cfg.window.decorations.as_str().into();
     s.order_set = order::configured(&order);
     if s.order_set {
         s.devices.iter_mut().for_each(|d| d.main = false);

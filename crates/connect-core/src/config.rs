@@ -27,6 +27,45 @@ impl Default for Sms {
     }
 }
 
+/// The window's title bar and buttons.
+#[derive(
+    Deserialize, Serialize, schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, Default,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Decorations {
+    /// The window's own minimize, maximize and close in its header on a
+    /// floating desktop (KDE, GNOME) and nothing on a tiling one
+    /// (Hyprland, sway, niri, river).
+    #[default]
+    Auto,
+    /// Always the window's own buttons (no desktop title bar).
+    App,
+    /// The desktop's title bar.
+    System,
+    /// Neither (the header still moves the window, the edges resize).
+    None,
+}
+
+impl Decorations {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::App => "app",
+            Self::System => "system",
+            Self::None => "none",
+        }
+    }
+}
+
+/// `[window]`: the window.
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Window {
+    /// The window's title bar and buttons (`auto`: its own buttons on a
+    /// floating desktop, none on a tiling one).
+    pub decorations: Decorations,
+}
+
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -45,6 +84,8 @@ pub struct Config {
     /// to the first one in reach in the order.
     pub devices: Vec<String>,
     pub sms: Sms,
+    /// `[window]`: the window.
+    pub window: Window,
     /// `[menu]`: Spectra's connect menu (the bar entry's popout).
     pub menu: Menu,
     /// `[bar]`: Spectra's connect bar entry.
@@ -58,6 +99,7 @@ impl Default for Config {
             enable_set: false,
             devices: crate::model::order::all(),
             sms: Sms::default(),
+            window: Window::default(),
             menu: Menu::default(),
             bar: Bar::default(),
         }
@@ -99,6 +141,17 @@ mod tests {
         assert_eq!(c.devices, ["*"]);
         assert_eq!((c.menu.away, c.menu.max_rows), (Away::Show, 6));
         assert_eq!(c.bar.look, BarLook::Devices);
+    }
+
+    #[test]
+    fn the_window_decorations_default_to_auto() {
+        assert_eq!(
+            file::parse_connect_toml("").unwrap().window.decorations,
+            Decorations::Auto
+        );
+        let c = file::parse_connect_toml("[window]\ndecorations = \"system\"\n").unwrap();
+        assert_eq!(c.window.decorations, Decorations::System);
+        assert!(file::parse_connect_toml("[window]\ndecorations = \"both\"\n").is_err());
     }
 
     #[test]
