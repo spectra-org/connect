@@ -24,7 +24,7 @@ pub struct ConnectState {
     /// device (`Device::main`) cannot be picked.
     #[serde(default, skip_serializing_if = "is_false")]
     pub order_set: bool,
-    /// `[connect] decorations`: auto | app | system | none (empty: auto).
+    /// `[window] decorations`: auto | app | system | none (empty: auto).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub decorations: String,
 }
