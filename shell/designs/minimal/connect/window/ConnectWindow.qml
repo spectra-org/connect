@@ -14,6 +14,7 @@ AppWindow {
 
     title: "Connect"
     mode: ConnectApp.windowMode
+    decorations: ConnectApp.decorations
     memory: Paths.stateDir + "/connect/window.json"
     preferred: Qt.size(Math.round(Math.min(ConnectLook.floatSize.width, (screen?.width ?? ConnectLook.floatSize.width) * ConnectLook.floatShare)), Math.round(Math.min(ConnectLook.floatSize.height, (screen?.height ?? ConnectLook.floatSize.height) * ConnectLook.floatShare)))
     minimum: ConnectLook.windowMin

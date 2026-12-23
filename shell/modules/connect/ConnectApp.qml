@@ -17,6 +17,8 @@ AppWindowState {
     name: "connect"
     shortcut: "messages"
     description: "Toggle the Connect window"
+    // The service's state carries `decorations` (the config's).
+    conf: ConnectLink.state ?? ({})
 
     IpcHandler {
         target: root.ipcTarget

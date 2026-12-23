@@ -16,6 +16,8 @@ FocusScope {
     id: root
 
     readonly property bool slim: width < ConnectLook.sidebarNarrow
+    // The strip above the page for the window's own buttons (none without them).
+    readonly property real barHeight: controls.shown ? Look.control.md + 2 * Look.space.sm : 0
 
     Keys.onPressed: e => {
         if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier))
@@ -29,6 +31,12 @@ FocusScope {
         else
             return;
         e.accepted = true;
+    }
+
+    // The empty strip moves the window when the desktop draws no title bar.
+    WindowDragArea {
+        width: root.width
+        height: Look.control.md + 2 * Look.space.sm
     }
 
     DeviceSidebar {
@@ -52,7 +60,7 @@ FocusScope {
         anchors.leftMargin: ConnectLook.threadPad
         anchors.right: parent.right
         anchors.rightMargin: ConnectLook.threadPad
-        y: Devices.requests.length > 0 ? Look.space.md : 0
+        y: root.barHeight + (Devices.requests.length > 0 ? Look.space.md : 0)
         spacing: Look.space.sm
         Repeater {
             model: Devices.requests.filter(d => d.id !== Devices.device?.id)
@@ -61,6 +69,17 @@ FocusScope {
                 width: banners.width
                 device: modelData
             }
+        }
+    }
+    // The window's own minimize, maximize and close.
+    Item {
+        x: root.width - Look.space.md - controls.width
+        y: Look.space.sm
+        width: controls.width
+        height: Look.control.md
+        WindowControls {
+            id: controls
+            anchors.verticalCenter: parent.verticalCenter
         }
     }
     DevicePage {
